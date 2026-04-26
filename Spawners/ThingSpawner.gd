@@ -170,11 +170,12 @@ func _choose_target_box() -> Box:
 func _spawn_thing_into_box(box: Box) -> void:
 	if box == null or not is_instance_valid(box):
 		return
-	if thing_scene == null:
-		push_warning("ThingSpawner: thing_scene not set; cannot spawn")
-		return
 	
-	var thing := thing_scene.instantiate() as Thing
+	var thing: Thing
+	if thing_scene:
+		thing = thing_scene.instantiate() as Thing
+	else:
+		thing = Thing.new()
 	thing.thing_type_id = box.thing_type_id
 	
 	if _game_board:
@@ -191,8 +192,7 @@ func _spawn_thing_into_box(box: Box) -> void:
 
 
 func _spawn_thing_scattered() -> void:
-	"""Safety: spawn at a random board position with a random unlocked type"""
-	if thing_scene == null or _game_board == null:
+	if _game_board == null:
 		return
 	
 	var types = ThingTypes.get_types_for_round(GameState.current_round, GameState.param_thing_types)
@@ -200,7 +200,11 @@ func _spawn_thing_scattered() -> void:
 		return
 	var t = types[randi() % types.size()]
 	
-	var thing := thing_scene.instantiate() as Thing
+	var thing: Thing
+	if thing_scene:
+		thing = thing_scene.instantiate() as Thing
+	else:
+		thing = Thing.new()
 	thing.thing_type_id = t.id
 	thing.global_position = _game_board.get_random_board_position()
 	_game_board.add_child(thing)

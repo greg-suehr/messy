@@ -80,7 +80,7 @@ signal guy_spawn_particle(guy: Node2D, position: Vector2)
 # CHAOS & MESSINESS
 # =============================================================================
 signal chaos_particle_spawned(particle: Dictionary, source_guy: Node2D, position: Vector2)
-signal chaos_particle_despawned(particle: Node2D)
+signal chaos_particle_despawned(particle: Dictionary)
 signal chaos_level_changed(particle_count: int, messiness_ratio: float)
 signal messiness_threshold_warning(current: float, threshold: float)
 signal messiness_threshold_exceeded()  # Failure trigger

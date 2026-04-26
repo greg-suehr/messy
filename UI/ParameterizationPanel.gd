@@ -155,9 +155,6 @@ func show_panel() -> void:
 	_update_stars_display()
 	_build_upgrade_tree()
 	_clear_preview()
-	
-	# Transition to calm music
-	SignalBus.publish("audio.tempo", {"new_bpm": AudioManager.BETWEEN_ROUNDS_BPM})
 
 
 func hide_panel() -> void:
