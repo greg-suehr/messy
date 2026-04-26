@@ -9,8 +9,8 @@ class_name GameBoard
 # CONSTANTS
 # =============================================================================
 const TILE_SIZE := 32
-const MIN_BOARD_SIZE := Vector2i(40, 40)
-const MAX_BOARD_SIZE := Vector2i(160, 160)
+const MIN_BOARD_SIZE := Vector2i(32, 32)
+const MAX_BOARD_SIZE := Vector2i(128, 128)
 
 # HARDENED COLOR PALETTE
 const BOARD_BG_COLOR := Color("#0a0a0f")  # Near black
