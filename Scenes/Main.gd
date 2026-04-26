@@ -74,7 +74,7 @@ func _create_systems() -> void:
 	var camera = Camera2D.new()
 	camera.name = "Camera2D"
 	camera.enabled = true
-	camera.zoom = Vector2(1.5, 1.5)
+	camera.zoom = Vector2(1.2, 1.2)
 	player_controller.add_child(camera)
 	
 	# Create round manager
