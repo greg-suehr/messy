@@ -309,7 +309,7 @@ func _on_guy_despawned(guy: Node2D) -> void:
 		unregister_guy(guy as Guy)
 
 
-func _on_chaos_changed(particle_count: int, messiness_ratio: float) -> void:
+func _on_chaos_changed(_particle_count: int, messiness_ratio: float) -> void:
 	# Increase warning visuals with chaos
 	_warning_flash = messiness_ratio
 

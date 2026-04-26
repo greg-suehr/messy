@@ -35,6 +35,8 @@ var _stack_container: HBoxContainer
 var _multiplier_label: Label
 var _popup_container: Control
 
+var _music_debug_label: Label = null
+
 
 # =============================================================================
 # INITIALIZATION
@@ -92,6 +94,20 @@ func _create_ui() -> void:
 	_popup_container.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_popup_container.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_root_control.add_child(_popup_container)
+	
+	# Music debug readout (debug builds only). Bottom-left corner.
+	if OS.is_debug_build():
+		_music_debug_label = Label.new()
+		_music_debug_label.text = "music: --"
+		_music_debug_label.add_theme_font_size_override("font_size", 14)
+		_music_debug_label.add_theme_color_override("font_color", Color("#00FFFF"))
+		_music_debug_label.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+		_music_debug_label.offset_left = 12
+		_music_debug_label.offset_bottom = -12
+		_music_debug_label.offset_top = -120
+		_music_debug_label.offset_right = 480
+		_music_debug_label.modulate.a = 0.85
+		_root_control.add_child(_music_debug_label)
 
 
 func _connect_signals() -> void:
@@ -116,6 +132,28 @@ func _process(delta: float) -> void:
 	if _timer_fade_active and _timer_alpha > 0:
 		_timer_alpha = maxf(0, _timer_alpha - delta / 3.0)
 		_timer_label.modulate.a = _timer_alpha
+	
+	# Music debug readout — verifies the master clock is ticking.
+	if _music_debug_label != null:
+		_update_music_debug_label()
+
+
+func _update_music_debug_label() -> void:
+	if not MusicDirector.is_playing():
+		_music_debug_label.text = "music: (stopped)"
+		return
+	var song_id := MusicDirector.current_song_id()
+	var phase_id := MusicDirector.current_phase_id()
+	var bar := MusicDirector.current_bar()
+	var beat := MusicDirector.current_beat_in_bar()
+	# Active voices come from MusicDirector via its child stem player.
+	var voices: Array[String] = []
+	var sp := MusicDirector.get_node_or_null("StemPlayer")
+	if sp != null and sp.has_method("get_active_voice_ids"):
+		voices = sp.get_active_voice_ids()
+	_music_debug_label.text = "music: %s [%s]  bar %d : beat %d\nvoices: %s" % [
+		song_id, phase_id, bar, beat, ", ".join(voices)
+	]
 
 
 # =============================================================================
@@ -215,7 +253,7 @@ func _on_popup_requested(message: String, position: Vector2, type: String) -> vo
 	
 	# Convert world position to screen position
 	var screen_pos = position
-	var camera = get_viewport().get_camera_2d()
+	var _camera = get_viewport().get_camera_2d()
 	
 	# TODO: fix (Vector2 vs Vector2i) typing issues, clear up camera system
 	# if camera:

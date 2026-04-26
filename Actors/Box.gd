@@ -40,6 +40,13 @@ var _glow_intensity: float = 0.0
 var _reject_flash_intensity: float = 0.0
 var _territory_pulse: float = 0.0
 
+# Beat sync state
+var _beat_pulse_intensity: float = 0.0
+const _BEAT_PULSE_DECAY := 6.0      # Higher = snappier decay
+const _BEAT_PULSE_DOWNBEAT := 1.0   # Pulse magnitude on bar-start ticks
+const _BEAT_PULSE_BEAT := 0.6       # On non-downbeat 16ths
+var _music_synced: bool = false     # Set true while a music subdivision tick has fired
+
 
 # =============================================================================
 # INITIALIZATION
@@ -81,6 +88,7 @@ func _connect_signals() -> void:
 	area_entered.connect(_on_area_entered)
 	SignalBus.thing_returned_to_box.connect(_on_any_thing_returned)
 	SignalBus.guy_entered_tantrum.connect(_on_any_guy_tantrum)
+	SignalBus.music_subdivision.connect(_on_music_subdivision)
 
 
 # =============================================================================
@@ -182,8 +190,8 @@ func remove_thing(by_guy: Node2D = null) -> Thing:
 	
 	# Calculate scatter position (random offset from box)
 	var scatter_offset = Vector2(
-		randf_range(-80, 80),
-		randf_range(-80, 80)
+		randf_range(-180, 180),
+		randf_range(-180, 180)
 	)
 	var scatter_pos = global_position + scatter_offset
 	
@@ -233,12 +241,15 @@ func _on_area_entered(area: Area2D) -> void:
 # =============================================================================
 func _draw_territory_aura() -> void:
 	"""Draw concentric rings of decreasing alpha out to territory_radius.
+	Modulated by both the smooth pulse phase and the beat-synced intensity.
 	"""
-	var pulse = sin(_territory_pulse) * 0.5 + 0.5  # 0..1
-	var outer = territory_radius * (1.0 + pulse * 0.04)
+	var pulse = sin(_territory_pulse) * 0.5 + 0.5  # 0..1 smooth carrier
+	var beat_boost: float = _beat_pulse_intensity
+	var combined: float = clampf(pulse + beat_boost * 0.6, 0.0, 1.0)
+	var outer = territory_radius * (1.0 + combined * 0.08)
 	
 	var fill = _base_color
-	fill.a = 0.10
+	fill.a = 0.10 + beat_boost * 0.06   # Brightness pumps on the beat too
 	draw_circle(Vector2.ZERO, outer * 0.95, fill)
 
 
@@ -269,7 +280,13 @@ func _process(delta: float) -> void:
 	if not GameState.is_paused and GameState.phase == GameState.GamePhase.ACTIVE:
 		var prev = territory_radius
 		territory_radius = maxf(0.0, territory_radius - TERRITORY_DECAY_PER_SECOND * delta)
-		_territory_pulse += delta * TERRITORY_PULSE_SPEED
+		
+		if not _music_synced:
+			_territory_pulse += delta * TERRITORY_PULSE_SPEED
+		
+		if _beat_pulse_intensity > 0.0:
+			_beat_pulse_intensity = maxf(0.0,
+				_beat_pulse_intensity - delta * _BEAT_PULSE_DECAY)
 		if absf(territory_radius - prev) > 0.5:
 			queue_redraw()
 	
@@ -305,6 +322,27 @@ func _on_any_guy_tantrum(guy: Node2D) -> void:
 	
 	territory_radius = maxf(0.0, territory_radius - erosion)
 	queue_redraw()
+
+
+# =============================================================================
+# MUSIC SYNC
+# =============================================================================
+func _on_music_subdivision(division: int, index: int, _bar: int, _absolute_index: int) -> void:
+	"""
+	On a 4/4 song this produces 16 ticks per bar; advancing pulse by
+	(2*PI / 16) means one full sine cycle per bar, with a punchy boost
+	on every tick and a bigger boost on downbeats (index % 4 == 0).
+	"""
+	if division != 4:
+		return
+	_music_synced = true
+	# Advance the smooth carrier in lockstep with the music.
+	_territory_pulse += TAU / 16.0
+	# Punch the beat pulse: bigger on downbeats than off-beats.
+	var is_downbeat: bool = (index % 4) == 0
+	_beat_pulse_intensity = _BEAT_PULSE_DOWNBEAT if is_downbeat else _BEAT_PULSE_BEAT
+	if territory_radius > 0.0:
+		queue_redraw()
 
 
 # =============================================================================

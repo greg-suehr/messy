@@ -20,9 +20,12 @@ config/icon="res://icon.svg"
 
 SignalBus="*res://Core/SignalBus.gd"
 GameState="*res://States/GameState.gd"
+SongLibrary="*res://Core/Audio/SongLibrary.gd"
+Messi="*res://Core/Audio/Songs/messi.gd"
+AudioManager="*res://Core/AudioManager.gd"
+MusicDirector="*res://Core/Audio/MusicDirector.gd"
 ThingTypes="*res://Models/ThingTypes.gd"
 GuyTypes="*res://Models/GuyTypes.gd"
-AudioManager="*res://Core/AudioManager.gd"
 ParameterizationState="*res://States/ParameterizationState.gd"
 
 [display]

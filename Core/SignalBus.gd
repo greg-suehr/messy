@@ -113,12 +113,39 @@ signal ui_panel_opened(panel_id: String)
 signal ui_panel_closed(panel_id: String)
 
 # =============================================================================
-# AUDIO
+# AUDIO - SFX
 # =============================================================================
 signal audio_sfx_requested(sfx_id: String, position: Vector2)
+
+# DEPRECATED: layer add/remove/tempo signals are no longer used by music.
+# AudioManager kept these wired only to the SFX path; MusicDirector ignores
+# them. Left in place so any stale call sites don't break — remove once the
+# codebase is fully migrated to the music.* signals below.
 signal audio_music_layer_add(layer_id: String)
 signal audio_music_layer_remove(layer_id: String)
 signal audio_music_tempo_change(new_bpm: float)
+
+# =============================================================================
+# MUSIC (new dynamic music system)
+# =============================================================================
+# Lifecycle
+signal music_song_started(song_id: String)
+signal music_song_stopped(song_id: String)
+signal music_phase_changed(song_id: String, phase_id: String)
+signal music_voice_added(song_id: String, voice_id: String)
+signal music_voice_removed(song_id: String, voice_id: String)
+
+# Master clock — emitted every frame the relevant index advances.
+# beat_index is 0..beats_per_bar-1 (the beat WITHIN the bar).
+# absolute_beat is the running counter from song start.
+signal music_beat(beat_index: int, bar: int, absolute_beat: int)
+signal music_bar(bar: int)
+# division: subdivisions per beat (2 = 8th notes, 4 = 16th notes).
+# index: subdivision index WITHIN the bar (0..(division*beats_per_bar)-1).
+signal music_subdivision(division: int, index: int, bar: int, absolute_index: int)
+
+# Authored stem events (e.g. trumpet hits). Subscribers filter by event_id.
+signal music_song_event(song_id: String, event_id: String, voice_id: String, payload: Dictionary)
 
 # =============================================================================
 # GAME STATE
@@ -373,6 +400,43 @@ func publish(event_name: String, payload := {}) -> void:
 			audio_music_layer_remove.emit(payload.get("layer_id", ""))
 		"audio.tempo":
 			audio_music_tempo_change.emit(payload.get("new_bpm", 120.0))
+		
+		# Music (new dynamic music system)
+		"music.song.started":
+			music_song_started.emit(payload.get("song_id", ""))
+		"music.song.stopped":
+			music_song_stopped.emit(payload.get("song_id", ""))
+		"music.phase.changed":
+			music_phase_changed.emit(
+				payload.get("song_id", ""),
+				payload.get("phase_id", ""))
+		"music.voice.added":
+			music_voice_added.emit(
+				payload.get("song_id", ""),
+				payload.get("voice_id", ""))
+		"music.voice.removed":
+			music_voice_removed.emit(
+				payload.get("song_id", ""),
+				payload.get("voice_id", ""))
+		"music.beat":
+			music_beat.emit(
+				payload.get("beat_index", 0),
+				payload.get("bar", 0),
+				payload.get("absolute_beat", 0))
+		"music.bar":
+			music_bar.emit(payload.get("bar", 0))
+		"music.subdivision":
+			music_subdivision.emit(
+				payload.get("division", 4),
+				payload.get("index", 0),
+				payload.get("bar", 0),
+				payload.get("absolute_index", 0))
+		"music.song.event":
+			music_song_event.emit(
+				payload.get("song_id", ""),
+				payload.get("event_id", ""),
+				payload.get("voice_id", ""),
+				payload.get("payload", {}))
 		
 		# Game state
 		"game.started":

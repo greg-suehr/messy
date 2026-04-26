@@ -161,7 +161,7 @@ func set_game_board(board: GameBoard) -> void:
 # STATE MACHINE
 # =============================================================================
 func _enter_state(new_state: State) -> void:
-	var old_state = state
+	var _old_state = state
 	state = new_state
 	
 	match new_state:
