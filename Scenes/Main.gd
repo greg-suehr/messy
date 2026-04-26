@@ -7,7 +7,7 @@ class_name Main
 
 # =============================================================================
 # SCENE REFERENCES
-# ==========
+# =============================================================================
 var game_board: GameBoard
 var round_manager: RoundManager
 var chaos_system: ChaosParticleSystem
@@ -15,6 +15,7 @@ var chaos_system: ChaosParticleSystem
 # Spawners
 var box_spawner: BoxSpawner
 var guy_spawner: GuySpawner
+var thing_spawner: ThingSpawner
 
 # Controller
 var player_controller: PlayerController
@@ -65,6 +66,10 @@ func _create_systems() -> void:
 	guy_spawner.name = "GuySpawner"
 	add_child(guy_spawner)
 	
+	thing_spawner = ThingSpawner.new()
+	thing_spawner.name = "ThingSpawner"
+	add_child(thing_spawner)
+	
 	# Create player controller
 	player_controller = PlayerController.new()
 	player_controller.name = "Player"
@@ -74,7 +79,7 @@ func _create_systems() -> void:
 	var camera = Camera2D.new()
 	camera.name = "Camera2D"
 	camera.enabled = true
-	camera.zoom = Vector2(1.2, 1.2)
+	camera.zoom = Vector2(1.5, 1.5)
 	player_controller.add_child(camera)
 	
 	# Create round manager
@@ -137,6 +142,14 @@ func _wire_dependencies() -> void:
 		guy_spawner,
 		chaos_system
 	)
+	
+	# v4: ThingSpawner needs board + both other spawners. It also needs the
+	# same Thing scene that BoxSpawner uses; pull from there to keep one
+	# source of truth instead of duplicating an export.
+	if thing_spawner:
+		thing_spawner.set_dependencies(game_board, box_spawner, guy_spawner)
+		if box_spawner and box_spawner.thing_scene:
+			thing_spawner.thing_scene = box_spawner.thing_scene
 	
 	# Connect player to game board
 	if player_controller and game_board:

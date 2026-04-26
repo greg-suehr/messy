@@ -71,11 +71,11 @@ var stars_earned: int = 0
 var stars_available: int = 0  # Unspent stars
 var rounds_completed: int = 0
 
-# Purchased upgrades (persists across rounds)
+# Purchased upgrades
 var purchased_upgrades: Array[String] = []
 
-# Round parameters (modified by upgrades)
-var param_box_count: int = 1
+# Round parameters
+var param_box_count: int = 3
 var param_thing_types: int = 1
 var param_guy_types: int = 1
 var param_board_size: Vector2i = Vector2i(8, 8)
@@ -380,7 +380,7 @@ func _reset_game_state() -> void:
 	purchased_upgrades.clear()
 	
 	# Reset parameters to defaults
-	param_box_count = 1
+	param_box_count = 3
 	param_thing_types = 1
 	param_guy_types = 1
 	param_board_size = Vector2i(8, 8)

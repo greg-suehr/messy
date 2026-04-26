@@ -94,84 +94,41 @@ func _spawn_box(thing_type_id: String, position: Vector2) -> Box:
 func _calculate_box_positions(count: int) -> Array[Vector2]:
 	"""Calculate evenly distributed positions along board edges."""
 	var positions: Array[Vector2] = []
-	
 	if not _game_board:
 		push_error("BoxSpawner: No game board reference")
 		return positions
+	if count <= 0:
+		return positions
 	
-	# Get available edge positions
-	var all_edges = ["north", "south", "east", "west"]
-	var edge_index = 0
+	var edges = ["north", "east", "south", "west"]  # clockwise visiting order
 	
-	for i in range(count):
-		var edge = all_edges[edge_index % all_edges.size()]
-		var edge_positions = _game_board.spawn_edges.get(edge, [])
+	var per_edge: Dictionary = {}
+	for edge in edges:
+		per_edge[edge] = 0
+	var i := 0
+	for n in range(count):
+		per_edge[edges[i % edges.size()]] += 1
+		i += 1
+	
+	for edge in edges:
+		var n_on_edge: int = per_edge[edge]
+		if n_on_edge <= 0:
+			continue
+		var available: Array = _game_board.spawn_edges.get(edge, [])
+		if available.is_empty():
+			for k in range(n_on_edge):
+				positions.append(_game_board.get_random_edge_position(edge))
+			continue
 		
-		if edge_positions.is_empty():
-			# Fallback to random position
-			positions.append(_game_board.get_random_edge_position(edge))
-		else:
-			# Distribute evenly along this edge
-			var _boxes_on_edge = _count_boxes_planned_for_edge(positions, edge, count, all_edges)
-			var edge_slot = _get_next_slot_on_edge(edge, positions, edge_positions)
-			positions.append(edge_slot)
-		
-		edge_index += 1
+		# For n boxes on an edge with M slots, pick slots at fractional
+		# positions (k + 0.5) / n  so they're centered between dividers.
+		# Example: 3 boxes on a 30-slot edge → slots 5, 15, 25.
+		for k in range(n_on_edge):
+			var t: float = (float(k) + 0.5) / float(n_on_edge)
+			var slot_index: int = clampi(int(round(t * float(available.size()))), 0, available.size() - 1)
+			positions.append(available[slot_index])
 	
 	return positions
-
-
-func _count_boxes_planned_for_edge(_planned: Array[Vector2], edge: String, total: int, edges: Array) -> int:
-	"""Estimate how many boxes will be on this edge."""
-	@warning_ignore("integer_division")
-	var boxes_per_edge = total / edges.size()
-	return boxes_per_edge + (1 if total % edges.size() > edges.find(edge) else 0)
-
-
-func _get_next_slot_on_edge(edge: String, used_positions: Array[Vector2], available: Array) -> Vector2:
-	"""Get the next available position on an edge, avoiding used positions."""
-	if available.is_empty():
-		return Vector2.ZERO
-	
-	# Find spacing between boxes
-	var used_on_edge: Array[Vector2] = []
-	for pos in used_positions:
-		if _position_is_on_edge(pos, edge):
-			used_on_edge.append(pos)
-	
-	# Simple approach: pick from available positions, skipping used ones
-	for candidate in available:
-		var is_used = false
-		for used in used_on_edge:
-			if candidate.distance_to(used) < 48:  # Minimum spacing
-				is_used = true
-				break
-		if not is_used:
-			return candidate
-	
-	# Fallback: return random available position
-	return available[randi() % available.size()]
-
-
-func _position_is_on_edge(pos: Vector2, edge: String) -> bool:
-	"""Check if a position is on a specific edge."""
-	if not _game_board:
-		return false
-	
-	var half_size = _game_board.get_board_pixel_size() * 0.5
-	var tolerance = GameBoard.TILE_SIZE
-	
-	match edge:
-		"north":
-			return abs(pos.y - (-half_size.y + GameBoard.TILE_SIZE * 0.5)) < tolerance
-		"south":
-			return abs(pos.y - (half_size.y - GameBoard.TILE_SIZE * 0.5)) < tolerance
-		"east":
-			return abs(pos.x - (half_size.x - GameBoard.TILE_SIZE * 0.5)) < tolerance
-		"west":
-			return abs(pos.x - (-half_size.x + GameBoard.TILE_SIZE * 0.5)) < tolerance
-	
-	return false
 
 
 # =============================================================================

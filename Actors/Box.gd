@@ -4,6 +4,18 @@ class_name Box
 ##
 ## Boxes are positioned on the edges of the game board. Guys target them
 ## to take Things, and the player must return scattered Things to matching Boxes.
+##
+## Each managed Box projects Territory which decays over time or if impacted by
+## Tantrums. Returning a Thing grows Territory. Guys inside territory chill out.
+
+
+const TERRITORY_RADIUS_INITIAL := 80.0
+const TERRITORY_RADIUS_MAX := 240.0
+const TERRITORY_GROWTH_PER_RETURN := 14.0
+const TERRITORY_DECAY_PER_SECOND := 4.0
+const TERRITORY_TANTRUM_EROSION := 30.0
+const TERRITORY_PULSE_SPEED := 2.0
+const TERRITORY_RING_LAYERS := 3
 
 # =============================================================================
 # EXPORTS
@@ -19,10 +31,14 @@ var things_inside: Array[Thing] = []
 var is_empty: bool = true
 var was_emptied_this_round: bool = false
 
+# Territory state
+var territory_radius: float = TERRITORY_RADIUS_INITIAL
+
 # Visual
 var _base_color: Color
 var _glow_intensity: float = 0.0
-var _reject_flash_intensity: float = 0.0  # Red flash when wrong thing type attempted
+var _reject_flash_intensity: float = 0.0
+var _territory_pulse: float = 0.0
 
 
 # =============================================================================
@@ -63,6 +79,8 @@ func _setup_visuals() -> void:
 
 func _connect_signals() -> void:
 	area_entered.connect(_on_area_entered)
+	SignalBus.thing_returned_to_box.connect(_on_any_thing_returned)
+	SignalBus.guy_entered_tantrum.connect(_on_any_guy_tantrum)
 
 
 # =============================================================================
@@ -72,10 +90,12 @@ func _draw() -> void:
 	if thing_type == null:
 		return
 	
+	if territory_radius > 0.0:
+		_draw_territory_aura()
+	
 	var half_size = size * 0.5
 	var rect = Rect2(-half_size, size)
 	
-	# Background fill - dim when empty, bright when stocked
 	var bg_color = _base_color
 	if is_empty:
 		bg_color = bg_color.darkened(0.6)
@@ -84,16 +104,12 @@ func _draw() -> void:
 		bg_color = bg_color.darkened(0.3)
 		bg_color.a = 0.8
 	
-	# Reject flash effect (red/white flash when wrong thing type attempted)
 	if _reject_flash_intensity > 0:
 		var reject_color = Color.RED.lerp(Color.WHITE, 0.3)
 		reject_color.a = _reject_flash_intensity * 0.8
-		# Draw expanded reject glow
 		draw_rect(rect.grow(8), reject_color)
-		# Tint the background toward red
 		bg_color = bg_color.lerp(Color.RED, _reject_flash_intensity * 0.5)
 	
-	# Glow effect when receiving things
 	if _glow_intensity > 0:
 		var glow_color = _base_color.lightened(0.5)
 		glow_color.a = _glow_intensity * 0.5
@@ -101,11 +117,9 @@ func _draw() -> void:
 	
 	draw_rect(rect, bg_color)
 	
-	# Border
 	var border_color = _base_color if not is_empty else _base_color.darkened(0.4)
 	draw_rect(rect, border_color, false, 3.0)
 	
-	# Draw thing type symbol in center
 	var symbol_size = min(size.x, size.y) * 0.4
 	var vertices = ThingTypes.get_shape_vertices(thing_type.shape)
 	var scaled_vertices: PackedVector2Array = []
@@ -119,7 +133,6 @@ func _draw() -> void:
 	
 	draw_colored_polygon(scaled_vertices, symbol_color)
 	
-	# Count indicator (small number in corner)
 	if things_inside.size() > 0:
 		var font = ThemeDB.fallback_font
 		var count_text = str(things_inside.size())
@@ -212,13 +225,23 @@ func _on_area_entered(area: Area2D) -> void:
 	if area is Thing:
 		var thing = area as Thing
 		if thing.matches_box(self) and not thing.is_held_by_player and not thing.is_held_by_guy:
-			# Thing was dropped near box - auto-collect
 			add_thing(thing)
 
 
 # =============================================================================
 # VISUAL EFFECTS
 # =============================================================================
+func _draw_territory_aura() -> void:
+	"""Draw concentric rings of decreasing alpha out to territory_radius.
+	"""
+	var pulse = sin(_territory_pulse) * 0.5 + 0.5  # 0..1
+	var outer = territory_radius * (1.0 + pulse * 0.04)
+	
+	var fill = _base_color
+	fill.a = 0.10
+	draw_circle(Vector2.ZERO, outer * 0.95, fill)
+
+
 func _flash_glow() -> void:
 	var tween = create_tween()
 	tween.tween_property(self, "_glow_intensity", 1.0, 0.1)
@@ -242,10 +265,46 @@ func flash_reject() -> void:
 	})
 
 
-func _process(_delta: float) -> void:
-	# Redraw during glow or reject animation
+func _process(delta: float) -> void:
+	if not GameState.is_paused and GameState.phase == GameState.GamePhase.ACTIVE:
+		var prev = territory_radius
+		territory_radius = maxf(0.0, territory_radius - TERRITORY_DECAY_PER_SECOND * delta)
+		_territory_pulse += delta * TERRITORY_PULSE_SPEED
+		if absf(territory_radius - prev) > 0.5:
+			queue_redraw()
+	
+	if territory_radius > 0.0:
+		queue_redraw()
+	
 	if _glow_intensity > 0 or _reject_flash_intensity > 0:
 		queue_redraw()
+
+
+# =============================================================================
+# TERRITORY
+# =============================================================================
+func _on_any_thing_returned(_thing: Node2D, box: Node2D) -> void:
+	if box != self:
+		return
+	territory_radius = minf(territory_radius + TERRITORY_GROWTH_PER_RETURN, TERRITORY_RADIUS_MAX)
+	queue_redraw()
+
+
+func _on_any_guy_tantrum(guy: Node2D) -> void:
+	if guy == null or not is_instance_valid(guy):
+		return
+	if not (guy is Node2D):
+		return
+	var dist = (guy as Node2D).global_position.distance_to(global_position)
+	if dist > territory_radius:
+		return
+	
+	var erosion := TERRITORY_TANTRUM_EROSION
+	if "preferred_thing_type_id" in guy and guy.preferred_thing_type_id == thing_type_id:
+		erosion *= 1.5
+	
+	territory_radius = maxf(0.0, territory_radius - erosion)
+	queue_redraw()
 
 
 # =============================================================================
@@ -253,6 +312,8 @@ func _process(_delta: float) -> void:
 # =============================================================================
 func reset_for_round() -> void:
 	was_emptied_this_round = false
+	territory_radius = TERRITORY_RADIUS_INITIAL
+	queue_redraw()
 
 
 func spawn_initial_things(count: int, thing_scene: PackedScene) -> void:

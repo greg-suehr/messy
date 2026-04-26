@@ -1,34 +1,40 @@
 extends Area2D
 class_name Guy
-## Guy - Chaos agents that scatter Things around the Game Board
-##
 ## Guys spawn in the center of the board, target Boxes to acquire Things,
-## and scatter them across the board. They use organic arc-based movement
-## with boids-like flocking/avoidance behavior.
+## and scatter them across the board.
 
 # =============================================================================
 # CONSTANTS
 # =============================================================================
-# Timing (from GDD revision)
+# Timing
 const PATIENCE_LONGING_THRESHOLD := 20.0  # Seconds before entering Longing
 const PATIENCE_TANTRUM_THRESHOLD := 30.0  # Seconds before Tantrum
 const SPAWN_FADE_DURATION := 0.8  # Fade-in time
 const BOUNCE_DURATION := 0.3  # Post-spawn bounce animation
 
-# Movement
-const BASE_SPEED := 100.0
-const ARC_CURVATURE := 0.4  # How curved the path is (0 = straight, 1 = very curved)
-const ARC_RECALCULATION_INTERVAL := 0.5  # How often to recalculate arc path
+const CARRYING_MAX_DURATION := 4.0
 
-# Boids parameters
-const BOIDS_SEPARATION_RADIUS := 50.0  # Distance to start avoiding others
-const BOIDS_SEPARATION_STRENGTH := 150.0  # Force of separation
-const BOIDS_PLAYER_AVOIDANCE_RADIUS := 60.0  # Give player more space
-const BOIDS_PLAYER_AVOIDANCE_STRENGTH := 200.0
+# Movement - Steering
+const STEERING_ACCEL := 12.0           # How fast velocity converges on desired
+const SEPARATION_RADIUS := 32.0        # Distance to start avoiding other guys
+const SEPARATION_STRENGTH := 220.0     # Force pushing guys apart
+const PLAYER_AVOIDANCE_RADIUS := 56.0  # Give the player a wider berth
+const PLAYER_AVOIDANCE_STRENGTH := 260.0
+const WALL_AVOIDANCE_MARGIN := 48.0    # Distance from board edge to start steering away
+const WALL_AVOIDANCE_STRENGTH := 320.0
+
+# Arrival
+const ARRIVAL_SLOWDOWN_RADIUS := 60.0  # Within this distance, scale desired speed down
+const BOX_ARRIVAL_RADIUS := 40.0       # Distance at which we consider ourselves "at" the box
+const DROP_ARRIVAL_RADIUS := 28.0      # Distance at which we drop the carried Thing
+const EXIT_ARRIVAL_RADIUS := 50.0      # Distance to exit before despawn
 
 # Visual
 const GUY_SIZE := 16.0
 const LONGING_PULSE_SPEED := 4.0
+
+# Territory system
+const CLAIM_GRACE_PERIOD := 3.0
 
 # =============================================================================
 # ENUMS
@@ -68,14 +74,15 @@ var held_thing: Thing = null
 var patience_timer: float = 0.0
 var is_longing: bool = false
 
-# Movement - Arc pathfinding
-var _arc_center: Vector2 = Vector2.ZERO
-var _arc_radius: float = 0.0
-var _arc_start_angle: float = 0.0
-var _arc_end_angle: float = 0.0
-var _arc_progress: float = 0.0
-var _arc_direction: int = 1  # 1 = counter-clockwise, -1 = clockwise
-var _arc_recalc_timer: float = 0.0
+# Territory claim
+var is_claimed: bool = false
+var _claim_grace_timer: float = 0.0
+var _claiming_box: Box = null
+
+# Carrying timeout
+var _carry_timer: float = 0.0
+
+# Movement
 var _current_velocity: Vector2 = Vector2.ZERO
 
 # Spawning animation
@@ -89,7 +96,7 @@ var _base_color: Color
 
 # References
 var _game_board: GameBoard = null
-var _guy_spawner = null  # Reference to spawner for boids queries
+var _guy_spawner = null  # Reference to spawner for neighbor queries
 
 
 # =============================================================================
@@ -129,15 +136,15 @@ func initialize(thing_type_id: String, box: Box, exit_pos: Vector2) -> void:
 	target_box = box
 	exit_position = exit_pos
 	
-	# Find game board reference
 	_game_board = get_parent() as GameBoard
 	if _game_board == null:
 		_game_board = get_node_or_null("/root/Main/GameBoard")
 	
-	# Find guy spawner for boids queries
 	_guy_spawner = get_node_or_null("/root/Main/GuySpawner")
 	
-	# Start in spawning state
+	if not SignalBus.box_restocked.is_connected(_on_any_box_restocked):
+		SignalBus.box_restocked.connect(_on_any_box_restocked)
+	
 	_enter_state(State.SPAWNING)
 	
 	SignalBus.publish("guy.spawned", {
@@ -169,7 +176,6 @@ func _enter_state(new_state: State) -> void:
 			is_longing = false
 			if target_box and is_instance_valid(target_box):
 				target_position = target_box.global_position
-				_calculate_arc_path(target_position)
 			SignalBus.publish("guy.targeting", {
 				"guy": self,
 				"box": target_box
@@ -180,6 +186,8 @@ func _enter_state(new_state: State) -> void:
 			pass
 		
 		State.CARRYING:
+			# Fresh carry timer
+			_carry_timer = 0.0
 			# Calculate drop position (scatter near box)
 			var scatter_offset = Vector2(
 				randf_range(-100, 100),
@@ -189,7 +197,9 @@ func _enter_state(new_state: State) -> void:
 				target_position = target_box.global_position + scatter_offset
 			else:
 				target_position = global_position + scatter_offset
-			_calculate_arc_path(target_position)
+			
+			if _game_board:
+				target_position = _game_board.clamp_to_board(target_position, GUY_SIZE * 2.5)
 		
 		State.LONGING:
 			is_longing = true
@@ -204,10 +214,11 @@ func _enter_state(new_state: State) -> void:
 		
 		State.LEAVING:
 			target_position = exit_position
-			_calculate_arc_path(target_position)
 			SignalBus.publish("guy.left", {"guy": self})
 		
 		State.INACTIVE:
+			if SignalBus.box_restocked.is_connected(_on_any_box_restocked):
+				SignalBus.box_restocked.disconnect(_on_any_box_restocked)
 			SignalBus.publish("guy.despawned", {"guy": self})
 			queue_free()
 
@@ -218,6 +229,10 @@ func _enter_state(new_state: State) -> void:
 func _process(delta: float) -> void:
 	if GameState.is_paused:
 		return
+	
+	match state:
+		State.SEEKING, State.AT_BOX, State.CARRYING, State.LONGING, State.LEAVING:
+			_update_claim(delta)
 	
 	match state:
 		State.SPAWNING:
@@ -259,26 +274,31 @@ func _process_spawning(delta: float) -> void:
 
 func _process_seeking(delta: float) -> void:
 	# Update patience timer
-	patience_timer += delta
+	if not is_claimed:
+		patience_timer += delta
 	
 	# Check for longing state
 	if patience_timer >= PATIENCE_LONGING_THRESHOLD and not is_longing:
 		_enter_state(State.LONGING)
 		return
 	
-	# Move along arc path with boids avoidance
-	_move_along_arc(delta)
+	# Refresh target_position from the (possibly moving) box every frame.
+	if target_box and is_instance_valid(target_box):
+		target_position = target_box.global_position
+	
+	_move_toward_target(delta, true)
 	
 	# Check if reached target box
 	if target_box and is_instance_valid(target_box):
 		var dist_to_box = global_position.distance_to(target_box.global_position)
-		if dist_to_box < GUY_SIZE + 20:
+		if dist_to_box < BOX_ARRIVAL_RADIUS:
 			_enter_state(State.AT_BOX)
 
 
 func _process_at_box(delta: float) -> void:
 	# Continue patience timer while at box
-	patience_timer += delta
+	if not is_claimed:
+		patience_timer += delta
 	
 	if patience_timer >= PATIENCE_LONGING_THRESHOLD and not is_longing:
 		_enter_state(State.LONGING)
@@ -304,40 +324,53 @@ func _process_carrying(delta: float) -> void:
 	# Reset patience since we have a thing
 	patience_timer = 0.0
 	
-	# Move to drop position
-	_move_along_arc(delta)
+	_carry_timer += delta
+	if _carry_timer >= CARRYING_MAX_DURATION:
+		_drop_thing()
+		
+		if randf() < 0.5:
+			_find_new_target_or_leave()
+		else:
+			_enter_state(State.LEAVING)
+		return
 	
-	# Update held thing position
+	_move_toward_target(delta, true)
+	
 	if held_thing and is_instance_valid(held_thing):
 		held_thing.global_position = global_position + Vector2(0, -GUY_SIZE)
 	
-	# Check if reached drop position
 	var dist_to_target = global_position.distance_to(target_position)
-	if dist_to_target < 20:
+	if dist_to_target < DROP_ARRIVAL_RADIUS:
 		_drop_thing()
 		
-		# Decide what to do next - find another box or leave
-		if randf() < 0.7:  # 70% chance to seek another thing
+		if randf() < 0.7: # TODO: make tunable
 			_find_new_target_or_leave()
 		else:
 			_enter_state(State.LEAVING)
 
 
 func _process_longing(delta: float) -> void:
-	patience_timer += delta
+	if not is_claimed:
+		patience_timer += delta
 	_pulse_timer += delta
 	
-	# Pacing behavior - small random movements
-	var pace_offset = Vector2(
-		sin(_pulse_timer * 3.0) * 20,
-		cos(_pulse_timer * 2.5) * 15
-	)
+	var wander_dir = Vector2(
+		sin(_pulse_timer * 3.0),
+		cos(_pulse_timer * 2.5)
+	).normalized()
+	var desired = wander_dir * guy_type.move_speed * 0.3
 	
-	# Apply gentle pacing with boids
-	var boids_force = _calculate_boids_force()
-	var pace_velocity = pace_offset.normalized() * guy_type.move_speed * 0.3
-	_current_velocity = (pace_velocity + boids_force).limit_length(guy_type.move_speed * 0.5)
+	desired += _separation_force()
+	desired += _wall_avoidance_force()
+	
+	var max_speed = guy_type.move_speed * 0.5
+	desired = desired.limit_length(max_speed)
+	_current_velocity = _current_velocity.lerp(desired, delta * STEERING_ACCEL)
+	_current_velocity = _current_velocity.limit_length(max_speed)
+	
 	global_position += _current_velocity * delta
+	if _game_board:
+		global_position = _game_board.clamp_to_board(global_position, GUY_SIZE)
 	
 	# Check for tantrum
 	if patience_timer >= PATIENCE_TANTRUM_THRESHOLD:
@@ -345,150 +378,103 @@ func _process_longing(delta: float) -> void:
 
 
 func _process_leaving(delta: float) -> void:
-	_move_along_arc(delta)
+	target_position = exit_position
+	_move_toward_target(delta, false)
 	
-	# Check if outside board
 	if _game_board:
-		if not _game_board.is_inside_board(global_position):
-			var dist_to_exit = global_position.distance_to(exit_position)
-			if dist_to_exit < 50:
-				_enter_state(State.INACTIVE)
+		var dist_to_exit = global_position.distance_to(exit_position)
+		if not _game_board.is_inside_board(global_position) and dist_to_exit < EXIT_ARRIVAL_RADIUS:
+			_enter_state(State.INACTIVE)
 
 
 # =============================================================================
-# ARC PATHFINDING
+# STEERING MOVEMENT
 # =============================================================================
-func _calculate_arc_path(destination: Vector2) -> void:
-	"""Calculate a circular arc path from current position to destination."""
-	var start = global_position
-	var end = destination
-	var direct_vec = end - start
-	var distance = direct_vec.length()
+func _move_toward_target(delta: float, do_board_clamp: bool) -> void:
+	var max_speed = guy_type.move_speed
 	
-	if distance < 10:
-		# Too close, just go straight
-		_arc_radius = 0
-		return
+	var to_target = target_position - global_position
+	var dist = to_target.length()
+	var seek_force := Vector2.ZERO
+	if dist > 0.5:
+		var desired_speed = max_speed
+		if dist < ARRIVAL_SLOWDOWN_RADIUS:
+			desired_speed = max_speed * (dist / ARRIVAL_SLOWDOWN_RADIUS)
+		seek_force = (to_target / dist) * desired_speed
 	
-	# Determine arc direction (randomly, but consistently per guy)
-	_arc_direction = 1 if (hash(get_instance_id()) % 2 == 0) else -1
+	var separation = _separation_force()
 	
-	# Add some randomness to curvature
-	var curvature = ARC_CURVATURE * randf_range(0.5, 1.5)
+	var wall_force := Vector2.ZERO
+	if state != State.LEAVING:
+		wall_force = _wall_avoidance_force()
 	
-	# Calculate arc center perpendicular to the direct path
-	var midpoint = (start + end) * 0.5
-	var perpendicular = direct_vec.normalized().rotated(PI / 2) * _arc_direction
+	var desired_velocity = seek_force + separation + wall_force
+	desired_velocity = desired_velocity.limit_length(max_speed)
 	
-	# The arc center is offset from midpoint
-	var offset_distance = distance * curvature
-	_arc_center = midpoint + perpendicular * offset_distance
+	var lerp_t = 1.0 - exp(-STEERING_ACCEL * delta)
+	_current_velocity = _current_velocity.lerp(desired_velocity, lerp_t)
+	_current_velocity = _current_velocity.limit_length(max_speed)
 	
-	# Calculate radius and angles
-	_arc_radius = _arc_center.distance_to(start)
-	_arc_start_angle = (start - _arc_center).angle()
-	_arc_end_angle = (end - _arc_center).angle()
-	
-	# Normalize angle difference for smooth interpolation
-	var angle_diff = _arc_end_angle - _arc_start_angle
-	
-	# Ensure we go the "short way" around based on direction
-	if _arc_direction > 0:  # Counter-clockwise
-		if angle_diff < 0:
-			angle_diff += TAU
-	else:  # Clockwise
-		if angle_diff > 0:
-			angle_diff -= TAU
-	
-	_arc_end_angle = _arc_start_angle + angle_diff
-	_arc_progress = 0.0
-	_arc_recalc_timer = 0.0
-
-
-func _move_along_arc(delta: float) -> void:
-	"""Move along the calculated arc path with boids avoidance."""
-	var target_velocity: Vector2
-	
-	if _arc_radius < 10:
-		# Straight line movement for short distances
-		var direct = target_position - global_position
-		target_velocity = direct.normalized() * guy_type.move_speed
-	else:
-		# Arc movement
-		var arc_length = abs(_arc_end_angle - _arc_start_angle) * _arc_radius
-		var speed_on_arc = guy_type.move_speed / arc_length  # Progress per second
-		
-		_arc_progress += speed_on_arc * delta
-		_arc_progress = clampf(_arc_progress, 0.0, 1.0)
-		
-		# Calculate position on arc
-		var current_angle = lerpf(_arc_start_angle, _arc_end_angle, _arc_progress)
-		var arc_position = _arc_center + Vector2(cos(current_angle), sin(current_angle)) * _arc_radius
-		
-		# Velocity is tangent to arc
-		var tangent_angle = current_angle + (PI / 2) * sign(_arc_end_angle - _arc_start_angle)
-		target_velocity = Vector2(cos(tangent_angle), sin(tangent_angle)) * guy_type.move_speed
-		
-		# Recalculate arc periodically to adjust for moving targets
-		_arc_recalc_timer += delta
-		if _arc_recalc_timer > ARC_RECALCULATION_INTERVAL:
-			_arc_recalc_timer = 0.0
-			if target_box and is_instance_valid(target_box) and state == State.SEEKING:
-				target_position = target_box.global_position
-				_calculate_arc_path(target_position)
-	
-	# Apply boids avoidance
-	var boids_force = _calculate_boids_force()
-	
-	# Blend target velocity with boids force
-	var final_velocity = target_velocity + boids_force
-	
-	# Smooth velocity changes
-	_current_velocity = _current_velocity.lerp(final_velocity, delta * 5.0)
-	_current_velocity = _current_velocity.limit_length(guy_type.move_speed * 1.3)
-	
-	# Apply movement
 	global_position += _current_velocity * delta
 	
-	# Clamp to board if we have a reference
-	if _game_board and state != State.LEAVING:
+	if do_board_clamp and _game_board and state != State.LEAVING:
 		global_position = _game_board.clamp_to_board(global_position, GUY_SIZE)
 
 
-# =============================================================================
-# BOIDS AVOIDANCE
-# =============================================================================
-func _calculate_boids_force() -> Vector2:
-	"""Calculate boids-style separation force from other guys and the player."""
-	var separation_force = Vector2.ZERO
+func _update_claim(delta: float) -> void:
+	if _game_board == null:
+		return
+	
+	var matching_box: Box = null
+	for box in _game_board.active_boxes:
+		if not is_instance_valid(box):
+			continue
+		if box.thing_type_id != preferred_thing_type_id:
+			continue
+			
+		var radius: float = 0.0
+		if "territory_radius" in box:
+			radius = box.territory_radius
+		if radius <= 0:
+			continue
+		if global_position.distance_to(box.global_position) <= radius:
+			matching_box = box
+			break 
+	
+	if matching_box != null:
+		is_claimed = true
+		_claim_grace_timer = 0.0
+		_claiming_box = matching_box
+	else:
+		if is_claimed:
+			_claim_grace_timer += delta
+			if _claim_grace_timer >= CLAIM_GRACE_PERIOD:
+				is_claimed = false
+				_claiming_box = null
+				_claim_grace_timer = 0.0
+
+
+func _separation_force() -> Vector2:
+	"""Push away from nearby guys and the player. Inverse-distance falloff."""
+	var force = Vector2.ZERO
 	
 	# Avoid other guys
-	if _guy_spawner and _guy_spawner.has_method("get_active_guys"):
-		var other_guys = _guy_spawner.active_guys
-		for other in other_guys:
-			if other == self or not is_instance_valid(other):
-				continue
-			
-			var to_other = other.global_position - global_position
-			var distance = to_other.length()
-			
-			if distance < BOIDS_SEPARATION_RADIUS and distance > 0:
-				# Separation force inversely proportional to distance
-				var strength = (1.0 - distance / BOIDS_SEPARATION_RADIUS) * BOIDS_SEPARATION_STRENGTH
-				separation_force -= to_other.normalized() * strength
-	
-	# Alternatively, use game board's active_guys
+	var others: Array = []
+	if _guy_spawner and "active_guys" in _guy_spawner:
+		others = _guy_spawner.active_guys
 	elif _game_board:
-		for other in _game_board.active_guys:
-			if other == self or not is_instance_valid(other):
-				continue
-			
-			var to_other = other.global_position - global_position
-			var distance = to_other.length()
-			
-			if distance < BOIDS_SEPARATION_RADIUS and distance > 0:
-				var strength = (1.0 - distance / BOIDS_SEPARATION_RADIUS) * BOIDS_SEPARATION_STRENGTH
-				separation_force -= to_other.normalized() * strength
+		others = _game_board.active_guys
+	
+	for other in others:
+		if other == self or not is_instance_valid(other):
+			continue
+		
+		var to_other = other.global_position - global_position
+		var distance = to_other.length()
+		
+		if distance < SEPARATION_RADIUS and distance > 0.001:
+			var strength = (1.0 - distance / SEPARATION_RADIUS) * SEPARATION_STRENGTH
+			force -= (to_other / distance) * strength
 	
 	# Avoid player
 	var player = _get_player()
@@ -496,15 +482,41 @@ func _calculate_boids_force() -> Vector2:
 		var to_player = player.global_position - global_position
 		var distance = to_player.length()
 		
-		if distance < BOIDS_PLAYER_AVOIDANCE_RADIUS and distance > 0:
-			var strength = (1.0 - distance / BOIDS_PLAYER_AVOIDANCE_RADIUS) * BOIDS_PLAYER_AVOIDANCE_STRENGTH
-			separation_force -= to_player.normalized() * strength
+		if distance < PLAYER_AVOIDANCE_RADIUS and distance > 0.001:
+			var strength = (1.0 - distance / PLAYER_AVOIDANCE_RADIUS) * PLAYER_AVOIDANCE_STRENGTH
+			force -= (to_player / distance) * strength
 	
-	return separation_force
+	return force
+
+
+func _wall_avoidance_force() -> Vector2:
+	if _game_board == null:
+		return Vector2.ZERO
+	
+	var rect: Rect2 = _game_board.board_rect
+	if rect.size == Vector2.ZERO:
+		return Vector2.ZERO
+	
+	var pos = global_position
+	var dist_left = pos.x - rect.position.x
+	var dist_right = rect.end.x - pos.x
+	var dist_top = pos.y - rect.position.y
+	var dist_bottom = rect.end.y - pos.y
+	
+	var force = Vector2.ZERO
+	if dist_left < WALL_AVOIDANCE_MARGIN:
+		force.x += (1.0 - max(dist_left, 0.0) / WALL_AVOIDANCE_MARGIN) * WALL_AVOIDANCE_STRENGTH
+	if dist_right < WALL_AVOIDANCE_MARGIN:
+		force.x -= (1.0 - max(dist_right, 0.0) / WALL_AVOIDANCE_MARGIN) * WALL_AVOIDANCE_STRENGTH
+	if dist_top < WALL_AVOIDANCE_MARGIN:
+		force.y += (1.0 - max(dist_top, 0.0) / WALL_AVOIDANCE_MARGIN) * WALL_AVOIDANCE_STRENGTH
+	if dist_bottom < WALL_AVOIDANCE_MARGIN:
+		force.y -= (1.0 - max(dist_bottom, 0.0) / WALL_AVOIDANCE_MARGIN) * WALL_AVOIDANCE_STRENGTH
+	
+	return force
 
 
 func _get_player() -> Node2D:
-	"""Find the player node."""
 	var players = get_tree().get_nodes_in_group("player")
 	if not players.is_empty():
 		return players[0] as Node2D
@@ -567,6 +579,24 @@ func _find_new_target_or_leave() -> void:
 	_enter_state(State.LEAVING)
 
 
+func _on_any_box_restocked(box: Node2D) -> void:
+	if state != State.LONGING:
+		return
+	if box == null or not is_instance_valid(box):
+		return
+	if not (box is Box):
+		return
+	
+	var as_box := box as Box
+	if as_box.thing_type_id != preferred_thing_type_id:
+		return
+	if not as_box.has_things():
+		return
+	
+	target_box = as_box
+	_enter_state(State.SEEKING)
+
+
 # =============================================================================
 # TANTRUM
 # =============================================================================
@@ -617,33 +647,35 @@ func _draw() -> void:
 	var draw_color = _base_color
 	var draw_size = GUY_SIZE * _bounce_scale
 	
-	# Longing visual effect - pulsing opacity and color shift
 	if is_longing:
 		var pulse = sin(_pulse_timer * LONGING_PULSE_SPEED) * 0.5 + 0.5
 		draw_color = draw_color.lerp(Color.RED, pulse * 0.5)
 		draw_size *= 1.0 + pulse * 0.2
 	
-	# Draw body (simple rounded shape)
-	var body_rect = Rect2(-Vector2(draw_size, draw_size) * 0.5, Vector2(draw_size, draw_size))
+	if is_claimed:
+		draw_color = draw_color.lightened(0.25)
+		var glow = _base_color
+		glow.a = 0.35
+		draw_circle(Vector2.ZERO, draw_size * 0.85, glow)
 	
-	# Main body
 	draw_circle(Vector2.ZERO, draw_size * 0.5, draw_color)
 	
-	# Direction indicator (shows movement direction)
 	if _current_velocity.length() > 10:
 		var dir_indicator = _current_velocity.normalized() * draw_size * 0.3
 		draw_circle(dir_indicator, draw_size * 0.15, draw_color.darkened(0.3))
 	
-	# Outline
-	draw_arc(Vector2.ZERO, draw_size * 0.5, 0, TAU, 24, draw_color.darkened(0.4), 2.0, true)
+	var outline_color = draw_color.darkened(0.4)
+	var outline_width := 2.0
+	if is_claimed:
+		outline_color = _base_color.lightened(0.4)
+		outline_width = 3.0
+	draw_arc(Vector2.ZERO, draw_size * 0.5, 0, TAU, 24, outline_color, outline_width, true)
 	
-	# Longing indicator (exclamation when upset)
 	if is_longing and state == State.LONGING:
 		var exclamation_pos = Vector2(0, -draw_size * 0.8)
 		var font = ThemeDB.fallback_font
 		draw_string(font, exclamation_pos, "!", HORIZONTAL_ALIGNMENT_CENTER, -1, 14, Color.YELLOW)
-	
-	# Carrying indicator
+		
 	if held_thing and is_instance_valid(held_thing):
 		var carry_pos = Vector2(0, -draw_size * 0.6)
 		draw_circle(carry_pos, 4, Color.WHITE)
