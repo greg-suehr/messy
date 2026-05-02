@@ -14,3 +14,13 @@ export_credentials.cfg
 .mono/
 data_*/
 mono_crash.*.json
+
+# Tooling
+CLAUDE.md
+claude/*
+scripts/*
+tasks/*
+
+# Assets and speculative WIP
+Assets/*
+documentation/*
