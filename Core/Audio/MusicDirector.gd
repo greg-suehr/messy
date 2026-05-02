@@ -23,9 +23,12 @@ extends Node
 # =============================================================================
 const SUBDIVISIONS := [2, 4]   # 8th notes, 16th notes
 const BEAT_EPSILON := 0.0001
-
 const RECOMPUTE_DEBOUNCE_FRAMES := 1
 
+enum PhaseAlignment {
+	IMMEDIATE,    # Apply on the next deferred recompute (1 frame).
+	NEXT_BAR,     # Wait until the master clock crosses the next bar line.
+}
 
 # =============================================================================
 # CHILD COMPONENTS
@@ -39,6 +42,7 @@ var _stem_player: MusicStemPlayer = null
 var _current_song: MusicSong = null
 var _current_phase: MusicPhase = null
 var _is_playing: bool = false
+var _previous_phase: MusicPhase = null 
 
 
 # =============================================================================
@@ -62,6 +66,7 @@ var _state_round_number: int = 0
 var _state_tantrum_count_round: int = 0
 var _state_territory_ratio: float = 0.0
 
+var _pending_phase: MusicPhase = null
 var _recompute_pending: bool = false
 
 
@@ -152,14 +157,14 @@ func advance_phase() -> void:
 	_set_phase_internal(_current_song.phases[idx + 1])
 
 
-func set_phase(phase_id: String) -> void:
+func set_phase(phase_id: String, alignment: int = PhaseAlignment.IMMEDIATE) -> void:
 	if _current_song == null:
 		return
 	var phase := _current_song.get_phase(phase_id)
 	if phase == null:
 		push_warning("MusicDirector: no phase '%s' in song '%s'" % [phase_id, _current_song.id])
 		return
-	_set_phase_internal(phase)
+	_set_phase_internal(phase, alignment)
 
 
 func set_phase_for_round(round_number: int) -> void:
@@ -172,22 +177,36 @@ func set_phase_for_round(round_number: int) -> void:
 
 
 func activate_lull_phase() -> void:
-	"""Slide into the song's lull phase if one is defined; otherwise no-op."""
+	"""Slide into the song's lull phase, aligned to the next bar so the
+	transition lands on a musical boundary regardless of when the round
+	ended (early, late, mid-bar, doesn't matter)."""
 	if _current_song == null or _current_song.lull_phase_id == "":
 		return
-	set_phase(_current_song.lull_phase_id)
-
-
-func _set_phase_internal(phase: MusicPhase) -> void:
-	if phase == _current_phase:
+	var phase := _current_song.get_phase(_current_song.lull_phase_id)
+	if phase == null:
 		return
+	_set_phase_internal(phase, PhaseAlignment.NEXT_BAR)
+
+
+func _set_phase_internal(phase: MusicPhase, alignment: int = PhaseAlignment.IMMEDIATE) -> void:
+	if phase == _current_phase and _pending_phase == null:
+		return
+	
+	if alignment == PhaseAlignment.NEXT_BAR and _is_playing and _current_song != null:
+		_pending_phase = phase
+		return
+	
+	_apply_phase(phase)
+
+func _apply_phase(phase: MusicPhase) -> void:
+	_previous_phase = _current_phase
 	_current_phase = phase
+	_pending_phase = null
 	if _current_song != null:
 		SignalBus.publish("music.phase.changed", {
 			"song_id": _current_song.id, "phase_id": phase.id
 		})
 	_request_recompute()
-
 
 # =============================================================================
 # ACTIVE SET COMPUTATION
@@ -246,7 +265,8 @@ func _do_recompute() -> void:
 	var current_active := _stem_player.get_active_voice_ids()
 	
 	var fade_in: int = _current_phase.fade_in_ms if _current_phase != null else 250
-	var fade_out: int = _current_phase.fade_out_ms if _current_phase != null else 250
+	var fade_out: int = _previous_phase.fade_out_ms if _previous_phase != null \
+		else (_current_phase.fade_out_ms if _current_phase != null else 250)
 	
 	for voice_id in desired:
 		if voice_id not in current_active:
@@ -302,6 +322,8 @@ func _emit_beat_signals_if_crossed() -> void:
 		if bar != _last_bar_index:
 			_last_bar_index = bar
 			SignalBus.publish("music.bar", { "bar": bar })
+			if _pending_phase != null:
+				_apply_phase(_pending_phase)
 	
 	# Subdivisions
 	for division in SUBDIVISIONS:
@@ -391,9 +413,10 @@ func is_playing() -> bool:
 func _on_round_setup_started(round_number: int) -> void:
 	_state_round_number = round_number
 	_state_tantrum_count_round = 0
-	# If we have a song, slide to the round's authored phase.
 	if _current_song != null and _is_playing:
-		set_phase_for_round(round_number)
+		var phase := _current_song.get_phase_for_round(round_number)
+		if phase != null:
+			_set_phase_internal(phase, PhaseAlignment.NEXT_BAR)
 
 
 func _on_game_started() -> void:
