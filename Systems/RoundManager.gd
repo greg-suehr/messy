@@ -65,6 +65,7 @@ func _begin_round_setup() -> void:
 	
 	# Apply any queued board size changes
 	if game_board:
+		game_board.clear_all_things()
 		game_board.set_board_size(GameState.param_board_size)
 	
 	# Setup timer for phase transition

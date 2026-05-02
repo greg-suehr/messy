@@ -264,6 +264,11 @@ func register_guy(guy: Guy) -> void:
 func unregister_guy(guy: Guy) -> void:
 	active_guys.erase(guy)
 
+func clear_all_things() -> void:
+	for thing in active_things:
+		if is_instance_valid(thing):
+			thing.queue_free()
+	active_things.clear()
 
 func clear_all_entities() -> void:
 	for box in active_boxes:
