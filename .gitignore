@@ -18,8 +18,12 @@ mono_crash.*.json
 # Tooling
 CLAUDE.md
 claude/*
+scripts
 scripts/*
+tasks
 tasks/*
+tools
+tools/*
 
 # Assets and speculative WIP
 Assets/*
