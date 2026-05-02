@@ -60,6 +60,9 @@ func _setup_visuals() -> void:
 	queue_redraw()
 
 
+func _update_visibility() -> void:
+	visible = not (is_held_by_player or is_in_box)
+
 # =============================================================================
 # DRAWING
 # =============================================================================
@@ -108,6 +111,7 @@ func pick_up_by_player() -> void:
 	set_deferred("monitorable", false)
 	
 	_start_held_pulse()
+	_update_visibility()    
 	queue_redraw()
 	
 	SignalBus.publish("thing.picked_up", {
@@ -129,7 +133,8 @@ func pick_up_by_guy(guy: Node2D) -> void:
 	
 	set_deferred("monitoring", false)
 	set_deferred("monitorable", false)
-	
+
+	_update_visibility()    
 	queue_redraw()
 	
 	SignalBus.publish("thing.picked_up", {
@@ -149,6 +154,7 @@ func drop_at(pos: Vector2) -> void:
 	set_deferred("monitorable", true)
 	
 	_stop_held_pulse()
+	_update_visibility()
 	queue_redraw()
 	
 	SignalBus.publish("thing.dropped", {
@@ -171,6 +177,7 @@ func place_in_box(box: Node2D) -> void:
 	set_deferred("monitorable", false)
 	
 	_stop_held_pulse()
+	_update_visibility()    
 	queue_redraw()
 	
 	SignalBus.publish("thing.returned", {
@@ -189,7 +196,8 @@ func scatter_from_box(by_guy: Node2D, scatter_position: Vector2) -> void:
 	# Re-enable collision
 	set_deferred("monitoring", true)
 	set_deferred("monitorable", true)
-	
+
+	_update_visibility()    
 	queue_redraw()
 	
 	SignalBus.publish("thing.scattered", {

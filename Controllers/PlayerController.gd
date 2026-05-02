@@ -413,7 +413,6 @@ func _update_stack_positions() -> void:
 		if is_instance_valid(thing):
 			# Move things off-screen (they're visualized in StackUI)
 			thing.global_position = Vector2(-9999, -9999)
-			thing.visible = false
 
 
 # =============================================================================
