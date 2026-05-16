@@ -19,6 +19,7 @@ const CATEGORY_COLORS := {
 # STATE
 # =============================================================================
 var _is_showing := false
+var _accepts_input_after: int = 0   # Time.get_ticks_msec() threshold for keyboard dismiss
 var _selected_upgrade_id := ""
 var _parameterization_state: ParameterizationState = null
 
@@ -150,8 +151,9 @@ func _connect_signals() -> void:
 # =============================================================================
 func show_panel() -> void:
 	_is_showing = true
+	_accepts_input_after = Time.get_ticks_msec() + 250
 	visible = true
-	
+
 	_update_stars_display()
 	_build_upgrade_tree()
 	_clear_preview()
@@ -326,8 +328,12 @@ func _on_next_round_pressed() -> void:
 func _input(event: InputEvent) -> void:
 	if not _is_showing:
 		return
-	
+
+	if Time.get_ticks_msec() < _accepts_input_after:
+		return
+
 	# Quick continue with Enter/Space
 	if event is InputEventKey and event.pressed:
 		if event.keycode in [KEY_ENTER, KEY_SPACE]:
+			get_viewport().set_input_as_handled()
 			_on_next_round_pressed()

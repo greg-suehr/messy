@@ -50,6 +50,8 @@ var _is_near_any_box: bool = false
 var _game_board: GameBoard = null
 var _stack_ui = null  # Reference to StackUI for hints
 
+# Controls
+var _input_grace_until: int = 0
 
 # =============================================================================
 # INITIALIZATION
@@ -188,14 +190,18 @@ func _update_box_proximity() -> void:
 
 
 func _handle_actions() -> void:
+	# Discard any input that was physically held or buffered from UI panels
+	if Time.get_ticks_msec() < _input_grace_until:
+		return
+
 	# SPACE / ui_accept: Always pick up nearby thing
 	if Input.is_action_just_pressed("ui_accept"):
 		_try_pickup_thing()
-	
+
 	# E / action_primary: Drop from TOP of stack (only if near matching box)
 	if Input.is_action_just_pressed("action_primary"):
 		_try_drop_to_box_top()
-	
+
 	# Q / action_secondary: Drop from BOTTOM of stack (only if near matching box)
 	if Input.is_action_just_pressed("action_secondary"):
 		_try_drop_to_box_bottom()
@@ -476,6 +482,7 @@ func get_nearest_box() -> Box:
 # =============================================================================
 func _on_round_started(_round_number: int) -> void:
 	is_active = true
+	_input_grace_until = Time.get_ticks_msec() + 100
 	global_position = Vector2.ZERO
 
 

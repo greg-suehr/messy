@@ -20,6 +20,8 @@ const COLOR_NEUTRAL := Color("#FFFFFF")
 # STATE
 # =============================================================================
 var _is_showing := false
+var _animation_complete := false
+var _accepts_input_after: int = 0
 var _round_score := 0
 var _stars_earned := 0
 var _breakdown: Dictionary = {}
@@ -140,9 +142,14 @@ func show_results(round_score: int, stars: int, breakdown: Dictionary, result: S
 	_breakdown = breakdown
 	_result = result
 	_is_showing = true
+	_animation_complete = false
+	_accepts_input_after = 0
 	visible = true
-	
-	# Update title based on result
+
+	# Hide continue prompt until animation finishes
+	if _continue_label:
+		_continue_label.visible = false
+
 	if result == "failure":
 		_title_label.text = "Round Failed!"
 		_title_label.add_theme_color_override("font_color", COLOR_NEGATIVE)
@@ -150,7 +157,6 @@ func show_results(round_score: int, stars: int, breakdown: Dictionary, result: S
 		_title_label.text = "Round Complete!"
 		_title_label.add_theme_color_override("font_color", Color("#FF69B4"))
 	
-	# Start tally animation
 	_animate_tally()
 
 
@@ -158,7 +164,6 @@ func hide_results() -> void:
 	_is_showing = false
 	visible = false
 	
-	# Clear score container for next time
 	for child in _score_container.get_children():
 		child.queue_free()
 	for child in _stars_container.get_children():
@@ -167,46 +172,47 @@ func hide_results() -> void:
 
 func _animate_tally() -> void:
 	"""Animate the score breakdown reveal."""
-	# Clear previous
+
 	for child in _score_container.get_children():
 		child.queue_free()
 	for child in _stars_container.get_children():
 		child.queue_free()
 	
-	# Things returned
 	await get_tree().create_timer(TALLY_DELAY).timeout
 	_add_score_line("Things Returned", _breakdown.get("things_returned", 0), 
 		_breakdown.get("things_score", 0), COLOR_POSITIVE)
 	
-	# Tantrum penalty
 	if _breakdown.get("tantrums", 0) > 0:
 		await get_tree().create_timer(TALLY_DELAY).timeout
 		_add_score_line("Tantrums", _breakdown.get("tantrums", 0),
 			-_breakdown.get("tantrum_penalty", 0), COLOR_NEGATIVE)
 	
-	# Empty box penalty
 	if _breakdown.get("empty_boxes", 0) > 0:
 		await get_tree().create_timer(TALLY_DELAY).timeout
 		_add_score_line("Empty Boxes", _breakdown.get("empty_boxes", 0),
 			-_breakdown.get("empty_box_penalty", 0), COLOR_NEGATIVE)
 	
-	# Multiplier
 	await get_tree().create_timer(TALLY_DELAY).timeout
 	var mult = _breakdown.get("final_multiplier", 1.0)
 	var mult_color = COLOR_POSITIVE if mult >= 1.0 else COLOR_NEGATIVE
 	_add_score_line("Multiplier", "x%.1f" % mult, 0, mult_color, true)
 	
-	# Final score
 	await get_tree().create_timer(TALLY_DELAY * 2).timeout
 	_add_final_score(_round_score)
 	
-	# Stars
 	await get_tree().create_timer(STAR_REVEAL_DELAY).timeout
 	_reveal_stars(_stars_earned)
 	
-	# Narrator comment
 	await get_tree().create_timer(STAR_REVEAL_DELAY).timeout
 	_show_narrator_comment()
+
+	_animation_complete = true
+	_accepts_input_after = Time.get_ticks_msec() + 250
+	if _continue_label:
+		_continue_label.visible = true
+		_continue_label.modulate.a = 0.0
+		var tween = create_tween()
+		tween.tween_property(_continue_label, "modulate:a", 1.0, 0.3)
 
 
 func _add_score_line(label_text: String, count, points: int, color: Color, is_multiplier: bool = false) -> void:
@@ -376,11 +382,17 @@ func _on_score_tallied(round_score: int, stars_earned: int, breakdown: Dictionar
 func _input(event: InputEvent) -> void:
 	if not _is_showing:
 		return
-	
+	# Block input until tally animation finishes and grace period elapses
+	if not _animation_complete or Time.get_ticks_msec() < _accepts_input_after:
+		return
+
 	# Continue on any key/click
+    # TODO: make forward controls more specific to prevent accidentally skipping
 	if event is InputEventKey and event.pressed:
+		get_viewport().set_input_as_handled()
 		_request_continue()
 	elif event is InputEventMouseButton and event.pressed:
+		get_viewport().set_input_as_handled()
 		_request_continue()
 
 
@@ -388,10 +400,8 @@ func _request_continue() -> void:
 	"""Signal that player wants to continue."""
 	hide_results()
 	
-	# Find RoundManager and request continuation
 	var round_manager = get_node_or_null("/root/Main/RoundManager")
 	if round_manager and round_manager.has_method("request_continue_to_parameterization"):
 		round_manager.request_continue_to_parameterization()
 	else:
-		# Fallback: directly start parameterization
 		GameState.start_parameterization()
