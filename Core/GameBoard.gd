@@ -219,7 +219,6 @@ func get_scattered_things() -> Array[Thing]:
 			result.append(thing)
 	return result
 
-
 func get_things_near(pos: Vector2, radius: float) -> Array[Thing]:
 	var result: Array[Thing] = []
 	var radius_sq = radius * radius

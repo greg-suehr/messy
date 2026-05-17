@@ -14,6 +14,8 @@ class GuyType:
 	var display_name: String
 	var color: Color
 	var move_speed: float  # Pixels per second
+	var across_jitter: float # Pixels
+	var near_offset_range: float # Pixels
 	var longing_duration: float  # Seconds before tantrum
 	var tantrum_particles: int  # Chaos particles spawned on tantrum
 	var behavior: String  # "normal", "scavenger", "thief"
@@ -38,6 +40,8 @@ class GuyType:
 		display_name = p_name
 		color = p_color
 		move_speed = p_speed
+		across_jitter = 10.0 # TODO: configurate
+		near_offset_range = 35.0 # TODO: configurate
 		longing_duration = p_longing
 		tantrum_particles = p_particles
 		behavior = p_behavior

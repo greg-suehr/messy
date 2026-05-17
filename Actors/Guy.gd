@@ -12,7 +12,7 @@ const PATIENCE_TANTRUM_THRESHOLD := 30.0  # Seconds before Tantrum
 const SPAWN_FADE_DURATION := 0.8  # Fade-in time
 const BOUNCE_DURATION := 0.3  # Post-spawn bounce animation
 
-const CARRYING_MAX_DURATION := 4.0
+const CARRYING_MAX_DURATION := 12.0
 
 # Movement - Steering
 const STEERING_ACCEL := 12.0           # How fast velocity converges on desired
@@ -188,15 +188,18 @@ func _enter_state(new_state: State) -> void:
 		State.CARRYING:
 			# Fresh carry timer
 			_carry_timer = 0.0
-			# Calculate drop position (scatter near box)
-			var scatter_offset = Vector2(
-				randf_range(-100, 100),
-				randf_range(-100, 100)
-			)
+			# Calculate drop position (scatter far from box)
+			
 			if target_box and is_instance_valid(target_box):
-				target_position = target_box.global_position + scatter_offset
+				var method_selector = randi() % 3;
+				if method_selector == 0:
+					target_position = _scatter_near(target_box, guy_type.near_offset_range)
+				elif method_selector == 1:
+					target_position = _scatter_across(target_box, guy_type.across_jitter)
+				else:
+					target_position = _scatter_random()
 			else:
-				target_position = global_position + scatter_offset
+				target_position = _scatter_random()
 			
 			if _game_board:
 				target_position = _game_board.clamp_to_board(target_position, GUY_SIZE * 2.5)
@@ -595,6 +598,19 @@ func _on_any_box_restocked(box: Node2D) -> void:
 	
 	target_box = as_box
 	_enter_state(State.SEEKING)
+	
+func _scatter_near(source_box: Box, offset_range: float = 100.0) -> Vector2:
+	var offset = Vector2(randf_range(-offset_range, offset_range), randf_range(-offset_range, offset_range))
+	return _game_board.clamp_to_board(source_box.global_position + offset, GUY_SIZE * 2.5)
+
+func _scatter_across(source_box: Box, jitter: float = 150.0) -> Vector2:
+	var board_center = _game_board.get_board_center()
+	var opposite = board_center + (board_center - source_box.global_position)
+	var jittered = opposite + Vector2(randf_range(-jitter, jitter), randf_range(-jitter, jitter))
+	return _game_board.clamp_to_board(jittered, GUY_SIZE * 2.5)
+
+func _scatter_random() -> Vector2:
+	return _game_board.get_random_board_position()
 
 
 # =============================================================================
