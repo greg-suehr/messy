@@ -1,4 +1,4 @@
-extends CanvasItem
+extends Node2D
 class_name StackUI
 ## StackUI - Visual display of the player's Thing stack
 ##
@@ -9,12 +9,20 @@ class_name StackUI
 # =============================================================================
 # CONSTANTS
 # =============================================================================
-const STACK_MARGIN_RIGHT := 60  # Distance from right edge of screen
+const STACK_MARGIN_RIGHT := 110  # Distance from right edge of screen — widened so larger hint labels stay on-screen
 const STACK_MARGIN_BOTTOM := 100  # Distance from bottom of screen
-const THING_SPACING := 18  # Vertical space between stacked things
-const THING_WIDTH := 48.0  # Width of each thing representation
-const THING_HEIGHT := 12.0  # Height when flattened (pancake effect)
+const THING_SPACING := 22  # Vertical space between stacked things
+const THING_WIDTH := 60.0  # Width of each thing representation
+const THING_HEIGHT := 14.0  # Height when flattened (pancake effect)
 const SQUISH_FACTOR := 0.25  # How much to squish vertically (0.25 = 25% of original height)
+
+# Label sizing. Centralised so all labels scale together when tuning.
+const FONT_SIZE_HINT_PRIMARY := 16   # Main control hints (e.g. "[E] Drop Top")
+const FONT_SIZE_HINT_SECONDARY := 15 # Smaller alt hints (e.g. "[Q] Drop Bottom")
+const FONT_SIZE_NEAR_BOX := 16       # "Near Box!" emphasis
+const FONT_SIZE_EMPTY_HINT := 16     # "[SPACE] Pick up"
+const FONT_SIZE_COUNT := 22          # "%d/%d" stack count
+const HINT_LINE_HEIGHT := 20         # Vertical step between control hint rows
 
 # Visual styling
 const STACK_BG_COLOR := Color(0.1, 0.1, 0.15, 0.7)
@@ -124,26 +132,24 @@ func _draw() -> void:
 func _draw_empty_stack_hint() -> void:
 	if not _is_visible:
 		return
-	
+
 	var base_pos = _get_stack_base_position()
 	var hint_rect = Rect2(
-		base_pos.x - THING_WIDTH * 0.5 - 10,
-		base_pos.y - 40,
-		THING_WIDTH + 20,
-		50
+		base_pos.x - THING_WIDTH * 0.5 - 14,
+		base_pos.y - 46,
+		THING_WIDTH + 28,
+		60
 	)
-	
-	# Subtle background
+
 	var bg_color = STACK_BG_COLOR
 	bg_color.a = 0.4
 	draw_rect(hint_rect, bg_color)
 	draw_rect(hint_rect, STACK_BORDER_COLOR, false, 1.0)
-	
-	# Empty hint text
+
 	var font = ThemeDB.fallback_font
 	var text = "[SPACE] Pick up"
-	var text_pos = base_pos + Vector2(-30, -15)
-	draw_string(font, text_pos, text, HORIZONTAL_ALIGNMENT_CENTER, -1, 11, STACK_LABEL_COLOR)
+	var text_pos = base_pos + Vector2(0, -18)
+	draw_string(font, text_pos, text, HORIZONTAL_ALIGNMENT_CENTER, -1, FONT_SIZE_EMPTY_HINT, STACK_LABEL_COLOR)
 
 
 func _draw_stack_background(base_pos: Vector2) -> void:
@@ -164,10 +170,8 @@ func _draw_stacked_thing(pos: Vector2, thing_data: Dictionary, index: int, scale
 	var color: Color = thing_data.get("color", Color.WHITE)
 	var shape: String = thing_data.get("shape", "square")
 	
-	# Get base vertices for the shape
 	var vertices = ThingTypes.get_shape_vertices(shape)
 	
-	# Transform vertices for pancake effect (squish Y, keep X)
 	var transformed: PackedVector2Array = []
 	for v in vertices:
 		var tv = Vector2(
@@ -175,12 +179,11 @@ func _draw_stacked_thing(pos: Vector2, thing_data: Dictionary, index: int, scale
 			v.y * THING_WIDTH * 0.5 * SQUISH_FACTOR * scale
 		)
 		transformed.append(pos + tv)
-	
-	# Highlight for top/bottom of stack
+
 	var is_top = (index == _stack_data.size() - 1)
 	var is_bottom = (index == 0)
 	
-	# Draw shadow/depth effect (offset copy behind)
+	# Draw shadow/depth effect
 	var shadow_offset = Vector2(0, THING_HEIGHT * 0.3)
 	var shadow_vertices: PackedVector2Array = []
 	for tv in transformed:
@@ -218,43 +221,42 @@ func _draw_stacked_thing(pos: Vector2, thing_data: Dictionary, index: int, scale
 func _draw_control_hints(base_pos: Vector2) -> void:
 	"""Draw the E/Q control hints."""
 	var font = ThemeDB.fallback_font
-	var hint_y = base_pos.y + 25
-	
+	var hint_y = base_pos.y + 28
+
 	if _stack_data.is_empty():
 		return
-	
-	# Top hint (E key)
+
+	var hint_x = base_pos.x - 55
+
 	var top_hint = "[E] Drop Top"
 	var top_color = STACK_LABEL_COLOR
 	if _show_near_box_hint:
 		top_color = Color.GREEN.lightened(0.3)
-	draw_string(font, Vector2(base_pos.x - 35, hint_y), top_hint, HORIZONTAL_ALIGNMENT_LEFT, -1, 10, top_color)
-	
-	# Bottom hint (Q key) - only show if stack has more than 1
+	draw_string(font, Vector2(hint_x, hint_y), top_hint, HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE_HINT_PRIMARY, top_color)
+
 	if _stack_data.size() > 1:
 		var bottom_hint = "[Q] Drop Bottom"
 		var bottom_color = STACK_LABEL_COLOR
 		if _show_near_box_hint:
 			bottom_color = Color.CYAN.lightened(0.3)
-		draw_string(font, Vector2(base_pos.x - 40, hint_y + 14), bottom_hint, HORIZONTAL_ALIGNMENT_LEFT, -1, 10, bottom_color)
-	
-	# Near box indicator
+		draw_string(font, Vector2(hint_x, hint_y + HINT_LINE_HEIGHT), bottom_hint, HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE_HINT_SECONDARY, bottom_color)
+
 	if _show_near_box_hint and not _near_box_type_id.is_empty():
 		var box_hint = "Near Box!"
-		draw_string(font, Vector2(base_pos.x - 25, hint_y + 30), box_hint, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color.YELLOW)
+		draw_string(font, Vector2(hint_x + 10, hint_y + HINT_LINE_HEIGHT * 2), box_hint, HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE_NEAR_BOX, Color.YELLOW)
 
 
 func _draw_stack_count(base_pos: Vector2) -> void:
 	"""Draw the stack count indicator."""
 	var font = ThemeDB.fallback_font
 	var count_text = "%d/%d" % [_stack_data.size(), PlayerController.MAX_STACK_SIZE]
-	var count_pos = Vector2(base_pos.x - 15, base_pos.y - (_stack_data.size() * THING_SPACING) - 20)
-	
+	var count_pos = Vector2(base_pos.x, base_pos.y - (_stack_data.size() * THING_SPACING) - 24)
+
 	var count_color = STACK_LABEL_COLOR
 	if _stack_data.size() >= PlayerController.MAX_STACK_SIZE:
 		count_color = Color.ORANGE
-	
-	draw_string(font, count_pos, count_text, HORIZONTAL_ALIGNMENT_CENTER, -1, 14, count_color)
+
+	draw_string(font, count_pos, count_text, HORIZONTAL_ALIGNMENT_CENTER, -1, FONT_SIZE_COUNT, count_color)
 
 
 func _get_stack_base_position() -> Vector2:

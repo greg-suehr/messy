@@ -22,7 +22,7 @@ var player_controller: PlayerController
 
 # UI layers
 var game_hud: GameHUD
-var stack_ui  # StackUI - The new stack display
+var stack_ui: StackUI  # The pancake-stack display, owned by Main.tscn (HUD/StackUI)
 var post_round_panel: PostRoundPanel
 var parameterization_panel: ParameterizationPanel
 var screen_effects: ScreenEffects
@@ -92,12 +92,15 @@ func _create_systems() -> void:
 	game_hud.name = "GameHUD"
 	game_hud.layer = 10
 	add_child(game_hud)
-	
-	# Create Stack UI (new component)
-	#stack_ui = _create_stack_ui()
-	#stack_ui.name = "StackUI"
-	#add_child(stack_ui)
-	
+
+	# StackUI is authored in Main.tscn (HUD/StackUI Node2D with the
+	# StackUI.gd script attached). It self-registers via SignalBus in
+	# its own _ready(); Main only holds the reference for dependency
+	# wiring below. See tasks/22-hud-authoring-convention.md.
+	stack_ui = get_node_or_null("HUD/StackUI") as StackUI
+	if stack_ui == null:
+		push_error("Main: HUD/StackUI not found or wrong type. Check Main.tscn.")
+
 	post_round_panel = PostRoundPanel.new()
 	post_round_panel.name = "PostRoundPanel"
 	post_round_panel.layer = 20
@@ -112,23 +115,6 @@ func _create_systems() -> void:
 	screen_effects.name = "ScreenEffects"
 	screen_effects.layer = 30
 	add_child(screen_effects)
-
-
-func _create_stack_ui():
-	"""Create the StackUI instance. Returns the node."""
-	# Try to load as a script if it exists
-	var script_path = "res://UI/StackUI.gd"
-	if ResourceLoader.exists(script_path):
-		var script = load(script_path)
-		var ui = CanvasLayer.new()
-		ui.set_script(script)
-		return ui
-	else:
-		# Fallback: create inline (this shouldn't happen in production)
-		push_warning("StackUI.gd not found at expected path, creating placeholder")
-		var ui = CanvasLayer.new()
-		ui.layer = 15
-		return ui
 
 
 func _wire_dependencies() -> void:
