@@ -56,52 +56,45 @@ func _create_ui() -> void:
 	_root_control.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(_root_control)
 	
-	# Semi-transparent background
 	_background = ColorRect.new()
 	_background.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_background.color = Color(0.1, 0.1, 0.15, 0.95)
 	_root_control.add_child(_background)
 	
-	# Main vertical container
 	_main_container = VBoxContainer.new()
 	_main_container.set_anchors_preset(Control.PRESET_CENTER)
-	_main_container.offset_left = -300
-	_main_container.offset_right = 300
-	_main_container.offset_top = -250
-	_main_container.offset_bottom = 250
+	_main_container.offset_left = -350
+	_main_container.offset_right = 350
+	_main_container.offset_top = -280
+	_main_container.offset_bottom = 280
 	_root_control.add_child(_main_container)
-	
-	# Header
+
 	_header_label = Label.new()
 	_header_label.text = "Round Complete!"
-	_header_label.add_theme_font_size_override("font_size", 32)
+	_header_label.add_theme_font_size_override("font_size", 42)
 	_header_label.add_theme_color_override("font_color", Color("#FF69B4"))
 	_header_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_main_container.add_child(_header_label)
-	
-	# Stars display
+
 	_stars_label = Label.new()
 	_stars_label.text = "★ 0"
-	_stars_label.add_theme_font_size_override("font_size", 24)
+	_stars_label.add_theme_font_size_override("font_size", 30)
 	_stars_label.add_theme_color_override("font_color", Color("#FFD700"))
 	_stars_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_main_container.add_child(_stars_label)
 	
-	# Spacer
 	var spacer1 = Control.new()
 	spacer1.custom_minimum_size = Vector2(0, 20)
 	_main_container.add_child(spacer1)
 	
-	# Scrollable upgrade container
 	var scroll = ScrollContainer.new()
-	scroll.custom_minimum_size = Vector2(580, 300)
+	scroll.custom_minimum_size = Vector2(680, 320)
 	_main_container.add_child(scroll)
 	
 	_upgrade_container = VBoxContainer.new()
 	_upgrade_container.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll.add_child(_upgrade_container)
 	
-	# Preview panel (on the side)
 	_preview_panel = Panel.new()
 	_preview_panel.custom_minimum_size = Vector2(250, 100)
 	_preview_panel.visible = false
@@ -120,19 +113,16 @@ func _create_ui() -> void:
 	_preview_label.size = Vector2(230, 80)
 	_preview_panel.add_child(_preview_label)
 	
-	# Spacer
 	var spacer2 = Control.new()
 	spacer2.custom_minimum_size = Vector2(0, 20)
 	_main_container.add_child(spacer2)
 	
-	# Next round button
 	_next_round_button = Button.new()
 	_next_round_button.text = "Next Round →"
-	_next_round_button.custom_minimum_size = Vector2(200, 40)
+	_next_round_button.custom_minimum_size = Vector2(240, 48)
 	_next_round_button.pressed.connect(_on_next_round_pressed)
 	_main_container.add_child(_next_round_button)
 	
-	# Center the button
 	var button_container = HBoxContainer.new()
 	button_container.alignment = BoxContainer.ALIGNMENT_CENTER
 	_main_container.remove_child(_next_round_button)
@@ -188,10 +178,11 @@ func _build_upgrade_tree() -> void:
 	var categories = ["boxes", "things", "board", "guys"]
 	
 	for category in categories:
+		# Category label (font was 20)
 		var category_label = Label.new()
 		category_label.text = category.capitalize()
 		category_label.add_theme_color_override("font_color", CATEGORY_COLORS.get(category, Color.WHITE))
-		category_label.add_theme_font_size_override("font_size", 20)
+		category_label.add_theme_font_size_override("font_size", 26)
 		_upgrade_container.add_child(category_label)
 		
 		var upgrades = _parameterization_state.get_upgrades_by_category(category)
@@ -210,9 +201,8 @@ func _create_upgrade_button(upgrade: ParameterizationState.Upgrade) -> Button:
 	"""Create a button for an upgrade option."""
 	var button = Button.new()
 	button.text = "%s (★%d)" % [upgrade.display_name, upgrade.cost]
-	button.custom_minimum_size = Vector2(250, 32)
+	button.custom_minimum_size = Vector2(300, 40)
 	
-	# Visual state
 	if upgrade.purchased:
 		button.disabled = true
 		button.modulate = Color(0.5, 0.5, 0.5)
@@ -223,7 +213,6 @@ func _create_upgrade_button(upgrade: ParameterizationState.Upgrade) -> Button:
 		button.disabled = true
 		button.modulate = Color(0.7, 0.7, 0.7)
 	
-	# Connect signals
 	button.pressed.connect(_on_upgrade_button_pressed.bind(upgrade.id))
 	button.mouse_entered.connect(_on_upgrade_hover.bind(upgrade.id))
 	button.mouse_exited.connect(_on_upgrade_unhover)

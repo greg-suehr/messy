@@ -144,8 +144,8 @@ func _draw() -> void:
 	if things_inside.size() > 0:
 		var font = ThemeDB.fallback_font
 		var count_text = str(things_inside.size())
-		var text_pos = half_size - Vector2(12, 8)
-		draw_string(font, text_pos, count_text, HORIZONTAL_ALIGNMENT_RIGHT, -1, 12, Color.WHITE)
+		var text_pos = half_size - Vector2(8, 6)
+		draw_string(font, text_pos, count_text, HORIZONTAL_ALIGNMENT_RIGHT, -1, 18, Color.WHITE)
 
 
 # =============================================================================

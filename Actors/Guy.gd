@@ -672,9 +672,9 @@ func _draw() -> void:
 	draw_arc(Vector2.ZERO, draw_size * 0.5, 0, TAU, 24, outline_color, outline_width, true)
 	
 	if is_longing and state == State.LONGING:
-		var exclamation_pos = Vector2(0, -draw_size * 0.8)
+		var exclamation_pos = Vector2(0, -draw_size * 1.0)
 		var font = ThemeDB.fallback_font
-		draw_string(font, exclamation_pos, "!", HORIZONTAL_ALIGNMENT_CENTER, -1, 14, Color.YELLOW)
+		draw_string(font, exclamation_pos, "!", HORIZONTAL_ALIGNMENT_CENTER, -1, 22, Color.YELLOW)
 		
 	if held_thing and is_instance_valid(held_thing):
 		var carry_pos = Vector2(0, -draw_size * 0.6)

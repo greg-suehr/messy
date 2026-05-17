@@ -530,15 +530,13 @@ func _draw() -> void:
 		outline_color = Color.RED.darkened(0.2)
 	draw_arc(Vector2.ZERO, draw_size, 0, TAU, 32, outline_color, 2.0, true)
 	
-	# Draw box proximity indicator
 	if _is_near_any_box and _nearest_box:
 		var box_dir = (_nearest_box.global_position - global_position).normalized()
 		var indicator_pos = box_dir * (draw_size + 8)
 		var box_color = _nearest_box._base_color if _nearest_box else Color.YELLOW
 		draw_circle(indicator_pos, 4, box_color)
 	
-	# Draw stack count indicator (compact)
 	if not thing_stack.is_empty():
-		var count_pos = Vector2(0, -draw_size - 12)
+		var count_pos = Vector2(0, -draw_size - 14)
 		var font = ThemeDB.fallback_font
-		draw_string(font, count_pos + Vector2(-4, 0), str(thing_stack.size()), HORIZONTAL_ALIGNMENT_CENTER, -1, 10, Color.WHITE)
+		draw_string(font, count_pos + Vector2(-5, 0), str(thing_stack.size()), HORIZONTAL_ALIGNMENT_CENTER, -1, 14, Color.WHITE)

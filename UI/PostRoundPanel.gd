@@ -51,78 +51,66 @@ func _ready() -> void:
 
 func _create_ui() -> void:
 	"""Create the UI elements dynamically."""
-	# Root control
 	_root_control = Control.new()
 	_root_control.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(_root_control)
 	
-	# Semi-transparent background
 	_background = ColorRect.new()
 	_background.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_background.color = Color(0.05, 0.05, 0.1, 0.9)
 	_root_control.add_child(_background)
 	
-	# Main container
 	_main_container = VBoxContainer.new()
 	_main_container.set_anchors_preset(Control.PRESET_CENTER)
-	_main_container.offset_left = -250
-	_main_container.offset_right = 250
-	_main_container.offset_top = -200
-	_main_container.offset_bottom = 200
+	_main_container.offset_left = -320
+	_main_container.offset_right = 320
+	_main_container.offset_top = -270
+	_main_container.offset_bottom = 270
 	_root_control.add_child(_main_container)
-	
-	# Title
+
 	_title_label = Label.new()
 	_title_label.text = "Round Complete!"
-	_title_label.add_theme_font_size_override("font_size", 36)
+	_title_label.add_theme_font_size_override("font_size", 48)
 	_title_label.add_theme_color_override("font_color", Color("#FF69B4"))
 	_title_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_main_container.add_child(_title_label)
 	
-	# Spacer
 	var spacer1 = Control.new()
 	spacer1.custom_minimum_size = Vector2(0, 30)
 	_main_container.add_child(spacer1)
 	
-	# Score breakdown container
 	_score_container = VBoxContainer.new()
-	_score_container.add_theme_constant_override("separation", 8)
+	_score_container.add_theme_constant_override("separation", 10)
 	_main_container.add_child(_score_container)
 	
-	# Spacer
 	var spacer2 = Control.new()
 	spacer2.custom_minimum_size = Vector2(0, 20)
 	_main_container.add_child(spacer2)
 	
-	# Stars container
 	_stars_container = HBoxContainer.new()
 	_stars_container.alignment = BoxContainer.ALIGNMENT_CENTER
 	_stars_container.add_theme_constant_override("separation", 10)
 	_main_container.add_child(_stars_container)
 	
-	# Spacer
 	var spacer3 = Control.new()
 	spacer3.custom_minimum_size = Vector2(0, 20)
 	_main_container.add_child(spacer3)
 	
-	# Narrator comment
 	_narrator_label = Label.new()
 	_narrator_label.text = ""
-	_narrator_label.add_theme_font_size_override("font_size", 18)
+	_narrator_label.add_theme_font_size_override("font_size", 22)
 	_narrator_label.add_theme_color_override("font_color", Color("#AAAAAA"))
 	_narrator_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_narrator_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_main_container.add_child(_narrator_label)
 	
-	# Spacer
 	var spacer4 = Control.new()
 	spacer4.custom_minimum_size = Vector2(0, 30)
 	_main_container.add_child(spacer4)
 	
-	# Continue prompt
 	_continue_label = Label.new()
 	_continue_label.text = "Press any key to continue..."
-	_continue_label.add_theme_font_size_override("font_size", 14)
+	_continue_label.add_theme_font_size_override("font_size", 18)
 	_continue_label.add_theme_color_override("font_color", Color("#666666"))
 	_continue_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_main_container.add_child(_continue_label)
@@ -225,22 +213,22 @@ func _add_score_line(label_text: String, count, points: int, color: Color, is_mu
 	
 	var label = Label.new()
 	label.text = label_text
-	label.add_theme_font_size_override("font_size", 18)
+	label.add_theme_font_size_override("font_size", 22)
 	label.add_theme_color_override("font_color", COLOR_NEUTRAL)
 	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	line.add_child(label)
-	
+
 	var count_label = Label.new()
 	count_label.text = str(count) if not is_multiplier else str(count)
-	count_label.add_theme_font_size_override("font_size", 18)
+	count_label.add_theme_font_size_override("font_size", 22)
 	count_label.add_theme_color_override("font_color", color)
 	line.add_child(count_label)
-	
+
 	if not is_multiplier and points != 0:
 		var points_label = Label.new()
 		var prefix = "+" if points > 0 else ""
 		points_label.text = "%s%d" % [prefix, points]
-		points_label.add_theme_font_size_override("font_size", 18)
+		points_label.add_theme_font_size_override("font_size", 22)
 		points_label.add_theme_color_override("font_color", color)
 		line.add_child(points_label)
 	
@@ -266,14 +254,14 @@ func _add_final_score(score: int) -> void:
 	
 	var label = Label.new()
 	label.text = "TOTAL SCORE"
-	label.add_theme_font_size_override("font_size", 24)
+	label.add_theme_font_size_override("font_size", 32)
 	label.add_theme_color_override("font_color", Color("#FFD700"))
 	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	line.add_child(label)
-	
+
 	var score_label = Label.new()
 	score_label.text = str(score)
-	score_label.add_theme_font_size_override("font_size", 24)
+	score_label.add_theme_font_size_override("font_size", 32)
 	score_label.add_theme_color_override("font_color", Color("#FFD700"))
 	line.add_child(score_label)
 	
@@ -292,7 +280,7 @@ func _reveal_stars(count: int) -> void:
 	for i in range(3):
 		var star = Label.new()
 		star.text = "★" if i < count else "☆"
-		star.add_theme_font_size_override("font_size", 48)
+		star.add_theme_font_size_override("font_size", 60)
 		star.add_theme_color_override("font_color", Color("#FFD700") if i < count else Color("#444444"))
 		star.modulate.a = 0
 		_stars_container.add_child(star)
@@ -355,7 +343,6 @@ func _get_narrator_comment() -> String:
 		]
 		return good_comments[randi() % good_comments.size()]
 	
-	# 1 star
 	var ok_comments = [
 		"You survived! That counts!",
 		"One star is still a star!",
@@ -387,7 +374,7 @@ func _input(event: InputEvent) -> void:
 		return
 
 	# Continue on any key/click
-    # TODO: make forward controls more specific to prevent accidentally skipping
+	# TODO: make forward controls more specific to prevent accidentally skipping
 	if event is InputEventKey and event.pressed:
 		get_viewport().set_input_as_handled()
 		_request_continue()

@@ -49,25 +49,22 @@ func _ready() -> void:
 
 func _create_ui() -> void:
 	"""Create the HUD UI elements dynamically."""
-	# Root control
 	_root_control = Control.new()
 	_root_control.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_root_control.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_root_control)
 	
-	# Timer label (top center, fades after a few seconds)
 	_timer_label = Label.new()
 	_timer_label.text = "2:00"
-	_timer_label.add_theme_font_size_override("font_size", 32)
+	_timer_label.add_theme_font_size_override("font_size", 42)
 	_timer_label.add_theme_color_override("font_color", Color("#FFFFFF"))
 	_timer_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_timer_label.set_anchors_preset(Control.PRESET_CENTER_TOP)
 	_timer_label.offset_top = 20
-	_timer_label.offset_left = -50
-	_timer_label.offset_right = 50
+	_timer_label.offset_left = -75
+	_timer_label.offset_right = 75
 	_root_control.add_child(_timer_label)
 	
-	# Stack indicator (bottom center)
 	_stack_container = HBoxContainer.new()
 	_stack_container.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
 	_stack_container.offset_bottom = -20
@@ -77,35 +74,32 @@ func _create_ui() -> void:
 	_stack_container.add_theme_constant_override("separation", 5)
 	_root_control.add_child(_stack_container)
 	
-	# Multiplier label (top right)
 	_multiplier_label = Label.new()
 	_multiplier_label.text = "x1.0"
-	_multiplier_label.add_theme_font_size_override("font_size", 24)
+	_multiplier_label.add_theme_font_size_override("font_size", 30)
 	_multiplier_label.add_theme_color_override("font_color", Color("#7FFF00"))
 	_multiplier_label.set_anchors_preset(Control.PRESET_TOP_RIGHT)
 	_multiplier_label.offset_top = 20
 	_multiplier_label.offset_right = -20
-	_multiplier_label.offset_left = -80
+	_multiplier_label.offset_left = -130
 	_multiplier_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_root_control.add_child(_multiplier_label)
 	
-	# Popup container (for floating text)
 	_popup_container = Control.new()
 	_popup_container.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_popup_container.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_root_control.add_child(_popup_container)
 	
-	# Music debug readout (debug builds only). Bottom-left corner.
 	if OS.is_debug_build():
 		_music_debug_label = Label.new()
 		_music_debug_label.text = "music: --"
-		_music_debug_label.add_theme_font_size_override("font_size", 14)
+		_music_debug_label.add_theme_font_size_override("font_size", 18)
 		_music_debug_label.add_theme_color_override("font_color", Color("#00FFFF"))
 		_music_debug_label.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
 		_music_debug_label.offset_left = 12
 		_music_debug_label.offset_bottom = -12
-		_music_debug_label.offset_top = -120
-		_music_debug_label.offset_right = 480
+		_music_debug_label.offset_top = -150
+		_music_debug_label.offset_right = 560
 		_music_debug_label.modulate.a = 0.85
 		_root_control.add_child(_music_debug_label)
 
@@ -251,7 +245,6 @@ func _on_popup_requested(message: String, position: Vector2, type: String) -> vo
 		"warning": color = COLOR_WARNING
 		"success": color = COLOR_SUCCESS
 	
-	# Convert world position to screen position
 	var screen_pos = position
 	var _camera = get_viewport().get_camera_2d()
 	
@@ -259,16 +252,14 @@ func _on_popup_requested(message: String, position: Vector2, type: String) -> vo
 	# if camera:
 	#	screen_pos = (position - camera.get_screen_center_position()) * camera.zoom + get_viewport().size / 2
 	
-	# Create popup label
 	var label = Label.new()
 	label.text = message
 	label.add_theme_color_override("font_color", color)
-	label.add_theme_font_size_override("font_size", 16)
+	label.add_theme_font_size_override("font_size", 22)
 	label.position = screen_pos
 	label.z_index = 100
 	_popup_container.add_child(label)
 	
-	# Animate and remove
 	var tween = create_tween()
 	tween.tween_property(label, "position:y", screen_pos.y - 40, POPUP_DURATION)
 	tween.parallel().tween_property(label, "modulate:a", 0.0, POPUP_DURATION)
