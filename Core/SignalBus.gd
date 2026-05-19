@@ -157,6 +157,23 @@ signal game_over(final_score: int, rounds_completed: int)
 signal endless_mode_unlocked()
 
 # =============================================================================
+# NARRATIVE (DIALOGUE + CUTSCENE)
+# =============================================================================
+signal dialogue_requested(dialogue_id: String, npc_id: String, cutscene_mode: bool)
+signal dialogue_advance_requested()
+signal dialogue_started(dialogue_id: String, npc_id: String)
+signal dialogue_completed(dialogue_id: String, npc_id: String)
+
+signal cutscene_started(cutscene_id: String)
+signal cutscene_completed(cutscene_id: String)
+signal cutscene_skipped(cutscene_id: String)
+signal cutscene_actor_move_requested(payload: Dictionary)
+signal cutscene_actor_move_completed(actor_id: String)
+
+signal player_input_blocked(is_blocked: bool)
+signal simulation_paused(is_paused: bool)
+
+# =============================================================================
 # SUBSCRIPTION SYSTEM
 # =============================================================================
 var _subscriptions: Dictionary = {}
@@ -436,8 +453,37 @@ func publish(event_name: String, payload := {}) -> void:
 				payload.get("song_id", ""),
 				payload.get("event_id", ""),
 				payload.get("voice_id", ""),
-				payload.get("payload", {}))
-		
+				payload.get("payload", {}))		
+		"dialogue.requested":
+			dialogue_requested.emit(
+				payload.get("dialogue_id", ""),
+				payload.get("npc_id", ""),
+				payload.get("cutscene_mode", false))
+		"dialogue.advance":
+			dialogue_advance_requested.emit()
+		"dialogue.started":
+			dialogue_started.emit(
+				payload.get("dialogue_id", ""),
+				payload.get("npc_id", ""))
+		"dialogue.completed":
+			dialogue_completed.emit(
+				payload.get("dialogue_id", ""),
+				payload.get("npc_id", ""))
+		"cutscene.started":
+			cutscene_started.emit(payload.get("cutscene_id", ""))
+		"cutscene.completed":
+			cutscene_completed.emit(payload.get("cutscene_id", ""))
+		"cutscene.skipped":
+			cutscene_skipped.emit(payload.get("cutscene_id", ""))
+		"cutscene.actor.move.requested":
+			cutscene_actor_move_requested.emit(payload)
+		"cutscene.actor.move.completed":
+			cutscene_actor_move_completed.emit(payload.get("actor_id", ""))
+		"player.input.blocked":
+			player_input_blocked.emit(payload.get("is_blocked", false))
+		"simulation.paused":
+			simulation_paused.emit(payload.get("is_paused", false))
+
 		# Game state
 		"game.started":
 			game_started.emit()

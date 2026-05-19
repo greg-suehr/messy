@@ -1,0 +1,75 @@
+[gd_resource type="Resource" script_class="DialogueDefinition" load_steps=2 format=3 uid="uid://9dc820926b7a44ef"]
+
+[ext_resource type="Script" uid="uid://dkjpyuthtgm4m" path="res://Models/DialogueDefinition.gd" id="1_dialogue"]
+
+[resource]
+script = ExtResource("1_dialogue")
+dialogue_id = "new_game"
+lines = {
+"start": {
+"choices": [],
+"next_id": "hello",
+"portrait_path": "res://Assets/Images/Portraits/Narrator.png",
+"speaker_name": "Narrator",
+"text": "Hello.",
+"triggers": []
+},
+"hello": {
+"choices": [],
+"next_id": "you_are_welcome",
+"portrait_path": "res://Assets/Images/Portraits/Narrator.png",
+"speaker_name": "Narrator",
+"text": "This is my space.",
+"triggers": []
+},
+"you_are_welcome": {
+"choices": [],
+"next_id": "whose_that",
+"portrait_path": "res://Assets/Images/Portraits/Narrator.png",
+"speaker_name": "Narrator",
+"text": "Don't worry, you are welcome. I'm happy you are here. I get... well, I don't get many visitors.",
+"triggers": []
+},
+"whose_that": {
+"choices": [],
+"next_id": "guy_scatters_thing",
+"portrait_path": "res://Assets/Images/Portraits/Narrator.png",
+"speaker_name": "Narrator",
+"text": "Oh, him? That's just a little Guy. I see lots of them around here.",
+"triggers": []
+},
+"guy_scatters_thing": {
+"choices": [{
+"next_id": "thank_you",
+"requirements": {"player": "return_thing"},
+"text": "put_thing_back_in_box",
+"triggers": []
+}, {
+"next_id": "just_sit_there",
+"requirements": {"timer": "expired"},
+"text": "just_sit_there",
+"triggers": ["timer_expired"]
+}],
+"next_id": "",
+"portrait_path": "res://Assets/Images/Portraits/Narrator.png",
+"speaker_name": "Narrator",
+"text": "Sigh...",
+"triggers": []
+},
+"thank_you": {
+"choices": [],
+"next_id": "end",
+"portrait_path": "res://Assets/Images/Portraits/Narrator.png",
+"speaker_name": "Narrator",
+"text": "Thank you... normally I have to do that.",
+"triggers": []
+},
+"just_sit_there": {
+"choices": [],
+"next_id": "thank_you",
+"portrait_path": "res://Assets/Images/Portraits/Narrator.png",
+"speaker_name": "Narrator",
+"text": "Well, are you going to just sit there...?",
+"triggers": []
+}
+}
