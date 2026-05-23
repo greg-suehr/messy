@@ -49,6 +49,7 @@ var _border_phase: float = 0.0
 var _pulse_intensity: float = 0.0
 var _warning_flash: float = 0.0
 var _corner_glow_phase: float = 0.0
+var _needs_redraw := true
 
 
 # =============================================================================
@@ -296,26 +297,30 @@ func _on_round_setup(_round_number: int) -> void:
 func _on_box_spawned(box: Node2D, _thing_type_id: String) -> void:
 	if box is Box:
 		register_box(box as Box)
+        _needs_redraw = true
 
 
 func _on_thing_spawned(thing: Node2D, _thing_type_id: String) -> void:
 	if thing is Thing:
 		register_thing(thing as Thing)
+        _needs_redraw = true
 
 
 func _on_guy_spawned(guy: Node2D, _guy_type_id: String) -> void:
 	if guy is Guy:
 		register_guy(guy as Guy)
+        _needs_redraw = true
 
 
 func _on_guy_despawned(guy: Node2D) -> void:
 	if guy is Guy:
 		unregister_guy(guy as Guy)
+        _needs_redraw = true
 
 
 func _on_chaos_changed(_particle_count: int, messiness_ratio: float) -> void:
-	# Increase warning visuals with chaos
 	_warning_flash = messiness_ratio
+    _needs_redraw = true
 
 
 # =============================================================================
@@ -328,8 +333,10 @@ func _process(delta: float) -> void:
 	
 	if _border_phase > TAU:
 		_border_phase -= TAU
-	
-	queue_redraw()
+
+    if _needs_redraw:
+	    queue_redraw()
+        _needs_redraw = false
 
 
 func _draw() -> void:
