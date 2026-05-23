@@ -12,17 +12,23 @@ extends CanvasLayer
 
 const TYPEWRITER_SPEED := 0.03  # seconds per character
 const CHOICES_REVEAL_DELAY := 0.4  # after typewriter finishes
-const PANEL_HEIGHT := 220
-const PANEL_MARGIN := 40
-const PORTRAIT_SIZE := 192
+const PANEL_HEIGHT := 320
+const PANEL_MARGIN := 32
+const PORTRAIT_SIZE := 240
 
-# Warm dark palette — kept in sync with TitleScreen.
-const COLOR_PANEL_BG := Color(0.1, 0.08, 0.06, 0.95)
-const COLOR_PANEL_BORDER := Color(0.4, 0.3, 0.25, 0.95)
-const COLOR_TEXT := Color(0.95, 0.9, 0.8)
-const COLOR_SPEAKER := Color(1.0, 0.85, 0.55)
-const COLOR_CHOICE_BG := Color(0.2, 0.15, 0.1, 0.9)
-const COLOR_CHOICE_BORDER := Color(0.5, 0.4, 0.3, 0.9)
+# Messy color palette (see docs/design-colors.md) — synced with TitleScreen.
+const COLOR_GRAPHITE := Color("2A2B2E")
+const COLOR_CYAN := Color("1FD3D7")
+const COLOR_PINK := Color("D952A8")
+const COLOR_ORANGE := Color("FFA400")
+
+const COLOR_PANEL_BG := Color(0.16, 0.16, 0.18, 0.96)   # graphite glass
+const COLOR_PANEL_BORDER := COLOR_PINK
+const COLOR_TEXT := Color(0.95, 0.92, 0.96)              # cool near-white
+const COLOR_SPEAKER := COLOR_CYAN                        # speaker pops in cyan
+const COLOR_CHOICE_BG := Color(0.18, 0.18, 0.22, 0.92)
+# const COLOR_CHOICE_BORDER := COLOR_PINK.darkened(0.3)
+const COLOR_CHOICE_BORDER := Color("97236F")
 
 # =============================================================================
 # UI NODES
@@ -78,14 +84,14 @@ func _build_ui() -> void:
 	_root_control.add_child(_panel)
 
 	var margin := MarginContainer.new()
-	margin.add_theme_constant_override("margin_left", 20)
-	margin.add_theme_constant_override("margin_right", 20)
-	margin.add_theme_constant_override("margin_top", 16)
-	margin.add_theme_constant_override("margin_bottom", 16)
+	margin.add_theme_constant_override("margin_left", 32)
+	margin.add_theme_constant_override("margin_right", 32)
+	margin.add_theme_constant_override("margin_top", 24)
+	margin.add_theme_constant_override("margin_bottom", 24)
 	_panel.add_child(margin)
 
 	var hbox := HBoxContainer.new()
-	hbox.add_theme_constant_override("separation", 20)
+	hbox.add_theme_constant_override("separation", 28)
 	margin.add_child(hbox)
 
 	_portrait = TextureRect.new()
@@ -103,7 +109,7 @@ func _build_ui() -> void:
 
 	_speaker_label = Label.new()
 	_speaker_label.name = "Speaker"
-	_speaker_label.add_theme_font_size_override("font_size", 22)
+	_speaker_label.add_theme_font_size_override("font_size", 32)
 	_speaker_label.add_theme_color_override("font_color", COLOR_SPEAKER)
 	content_box.add_child(_speaker_label)
 
@@ -114,7 +120,7 @@ func _build_ui() -> void:
 	_dialogue_label.scroll_active = false
 	_dialogue_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_dialogue_label.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_dialogue_label.add_theme_font_size_override("normal_font_size", 18)
+	_dialogue_label.add_theme_font_size_override("normal_font_size", 26)
 	_dialogue_label.add_theme_color_override("default_color", COLOR_TEXT)
 	content_box.add_child(_dialogue_label)
 
@@ -127,8 +133,8 @@ func _build_ui() -> void:
 	_continue_indicator.name = "ContinueIndicator"
 	_continue_indicator.text = "▼"
 	_continue_indicator.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	_continue_indicator.add_theme_font_size_override("font_size", 18)
-	_continue_indicator.add_theme_color_override("font_color", COLOR_SPEAKER)
+	_continue_indicator.add_theme_font_size_override("font_size", 26)
+	_continue_indicator.add_theme_color_override("font_color", COLOR_CYAN)
 	content_box.add_child(_continue_indicator)
 
 
@@ -137,11 +143,13 @@ func _make_panel_style() -> StyleBoxFlat:
 	style.bg_color = COLOR_PANEL_BG
 	style.border_color = COLOR_PANEL_BORDER
 	style.set_border_width_all(2)
-	style.set_corner_radius_all(8)
-	style.content_margin_left = 12
-	style.content_margin_right = 12
-	style.content_margin_top = 8
-	style.content_margin_bottom = 8
+	style.set_corner_radius_all(10)
+	style.content_margin_left = 16
+	style.content_margin_right = 16
+	style.content_margin_top = 12
+	style.content_margin_bottom = 12
+	style.shadow_color = COLOR_PINK * Color(1, 1, 1, 0.2)
+	style.shadow_size = 10
 	return style
 
 
@@ -178,9 +186,9 @@ func _on_choices_presented(choices: Array) -> void:
 		var button := Button.new()
 		button.text = choice.get("text", "")
 		button.focus_mode = Control.FOCUS_ALL
-		button.add_theme_font_size_override("font_size", 16)
+		button.add_theme_font_size_override("font_size", 24)
 		button.add_theme_color_override("font_color", COLOR_TEXT)
-		button.add_theme_color_override("font_hover_color", COLOR_SPEAKER)
+		button.add_theme_color_override("font_hover_color", COLOR_CYAN)
 		button.add_theme_stylebox_override("normal", _make_choice_style(false))
 		button.add_theme_stylebox_override("hover", _make_choice_style(true))
 		button.add_theme_stylebox_override("focus", _make_choice_style(true))
@@ -242,13 +250,16 @@ func _input(event: InputEvent) -> void:
 func _make_choice_style(highlighted: bool) -> StyleBoxFlat:
 	var style := StyleBoxFlat.new()
 	style.bg_color = COLOR_CHOICE_BG.lightened(0.08) if highlighted else COLOR_CHOICE_BG
-	style.border_color = COLOR_CHOICE_BORDER.lightened(0.2) if highlighted else COLOR_CHOICE_BORDER
-	style.set_border_width_all(1)
-	style.set_corner_radius_all(4)
-	style.content_margin_left = 12
-	style.content_margin_right = 12
-	style.content_margin_top = 6
-	style.content_margin_bottom = 6
+	style.border_color = COLOR_CYAN if highlighted else COLOR_CHOICE_BORDER
+	style.set_border_width_all(2)
+	style.set_corner_radius_all(6)
+	style.content_margin_left = 18
+	style.content_margin_right = 18
+	style.content_margin_top = 10
+	style.content_margin_bottom = 10
+	if highlighted:
+		style.shadow_color = COLOR_CYAN * Color(1, 1, 1, 0.2)
+		style.shadow_size = 4
 	return style
 
 

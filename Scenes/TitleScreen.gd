@@ -7,13 +7,20 @@ const PARALLAX_SPEEDS := [0.1, 0.2, 0.3, 0.4]
 
 const TITLE_MUSIC_SONG_ID := "messi"
 
-const COLOR_BG := Color(0.1, 0.08, 0.06)
-const COLOR_PANEL_BORDER := Color(0.4, 0.3, 0.25)
-const COLOR_TEXT := Color(0.95, 0.9, 0.8)
-const COLOR_TEXT_DIM := Color(0.7, 0.65, 0.55)
-const COLOR_TITLE_SHADOW := Color(0.0, 0.0, 0.0, 0.6)
-const COLOR_BUTTON_NORMAL := Color(0.2, 0.15, 0.1, 0.9)
-const COLOR_BUTTON_HOVER := Color(0.3, 0.22, 0.15, 0.95)
+# Messy color palette (see docs/design-colors.md)
+const COLOR_GRAPHITE := Color("2A2B2E")
+const COLOR_CYAN := Color("1FD3D7")
+const COLOR_PINK := Color("D952A8")
+const COLOR_ORANGE := Color("FFA400")
+const COLOR_LIME := Color("C2E812")
+
+const COLOR_BG := COLOR_GRAPHITE
+const COLOR_PANEL_BORDER := COLOR_PINK
+const COLOR_TEXT := Color(0.95, 0.92, 0.96)          # cool near-white
+const COLOR_TEXT_DIM := Color(0.55, 0.55, 0.62)      # muted lavender-grey
+const COLOR_TITLE_SHADOW := Color(0.12, 0.0, 0.18, 0.7)  # purple shadow
+const COLOR_BUTTON_NORMAL := Color(0.16, 0.16, 0.20, 0.92)  # graphite glass
+const COLOR_BUTTON_HOVER := Color(0.22, 0.20, 0.28, 0.96)   # lifted graphite
 
 # SFX ids — AudioManager will look for res://assets/audio/sfx_<id>.wav. Missing
 # files no-op (AudioManager silently returns null).
@@ -179,19 +186,19 @@ func _setup_title() -> void:
 	var title_container := VBoxContainer.new()
 	title_container.name = "TitleContainer"
 	title_container.set_anchors_preset(Control.PRESET_CENTER_TOP)
-	title_container.position = Vector2(-300, 80)
-	title_container.custom_minimum_size = Vector2(600, 120)
+	title_container.position = Vector2(-400, 40)
+	title_container.custom_minimum_size = Vector2(800, 160)
 	title_container.alignment = BoxContainer.ALIGNMENT_CENTER
 	add_child(title_container)
 
 	_title_label = Label.new()
 	_title_label.text = "Messy"
 	_title_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_title_label.add_theme_font_size_override("font_size", 72)
+	_title_label.add_theme_font_size_override("font_size", 120)
 	_title_label.add_theme_color_override("font_color", COLOR_TEXT)
 	_title_label.add_theme_color_override("font_shadow_color", COLOR_TITLE_SHADOW)
-	_title_label.add_theme_constant_override("shadow_offset_x", 3)
-	_title_label.add_theme_constant_override("shadow_offset_y", 3)
+	_title_label.add_theme_constant_override("shadow_offset_x", 4)
+	_title_label.add_theme_constant_override("shadow_offset_y", 4)
 	title_container.add_child(_title_label)
 
 
@@ -202,9 +209,9 @@ func _setup_main_menu() -> void:
 	_menu_container = VBoxContainer.new()
 	_menu_container.name = "MenuContainer"
 	_menu_container.set_anchors_preset(Control.PRESET_CENTER)
-	_menu_container.position = Vector2(-150, -100)
-	_menu_container.custom_minimum_size = Vector2(300, 400)
-	_menu_container.add_theme_constant_override("separation", 20)
+	_menu_container.position = Vector2(-220, -120)
+	_menu_container.custom_minimum_size = Vector2(440, 500)
+	_menu_container.add_theme_constant_override("separation", 16)
 	add_child(_menu_container)
 
 	for i in range(_main_menu_items.size()):
@@ -220,7 +227,7 @@ func _create_main_menu_button(text: String, index: int) -> Button:
 	"""Main menu button: routes presses through index dispatch and tracks
 	hover/focus to drive the selection animation."""
 	var button := _create_styled_button(text)
-	button.custom_minimum_size = Vector2(300, 50)
+	button.custom_minimum_size = Vector2(440, 64)
 	button.pressed.connect(_on_menu_button_pressed.bind(index))
 	button.mouse_entered.connect(_on_button_hover.bind(index))
 	button.focus_entered.connect(_on_button_focus.bind(index))
@@ -232,9 +239,9 @@ func _create_styled_button(text: String) -> Button:
 	and other helpers where the caller wires the pressed handler directly."""
 	var button := Button.new()
 	button.text = text
-	button.add_theme_font_size_override("font_size", 24)
+	button.add_theme_font_size_override("font_size", 32)
 	button.add_theme_color_override("font_color", COLOR_TEXT)
-	button.add_theme_color_override("font_hover_color", COLOR_TEXT)
+	button.add_theme_color_override("font_hover_color", COLOR_CYAN)
 	button.add_theme_color_override("font_disabled_color", COLOR_TEXT_DIM)
 	button.add_theme_stylebox_override("normal", _make_button_style(false))
 	button.add_theme_stylebox_override("hover", _make_button_style(true))
@@ -245,13 +252,16 @@ func _create_styled_button(text: String) -> Button:
 func _make_button_style(highlighted: bool) -> StyleBoxFlat:
 	var style := StyleBoxFlat.new()
 	style.bg_color = COLOR_BUTTON_HOVER if highlighted else COLOR_BUTTON_NORMAL
-	style.border_color = COLOR_PANEL_BORDER.lightened(0.15) if highlighted else COLOR_PANEL_BORDER
+	style.border_color = COLOR_CYAN if highlighted else COLOR_PINK.darkened(0.3)
 	style.set_border_width_all(2)
-	style.set_corner_radius_all(6)
-	style.content_margin_left = 16
-	style.content_margin_right = 16
-	style.content_margin_top = 8
-	style.content_margin_bottom = 8
+	style.set_corner_radius_all(8)
+	style.content_margin_left = 24
+	style.content_margin_right = 24
+	style.content_margin_top = 12
+	style.content_margin_bottom = 12
+	if highlighted:
+		style.shadow_color = COLOR_CYAN * Color(1, 1, 1, 0.25)
+		style.shadow_size = 6
 	return style
 
 
@@ -289,6 +299,7 @@ func _setup_confirm_dialog() -> void:
 	message.text = "Starting a new game won't delete your existing saves.\nYou can load them anytime from the Load Game menu."
 	message.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	message.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	message.add_theme_font_size_override("font_size", 24)
 	message.add_theme_color_override("font_color", COLOR_TEXT)
 	content.add_child(message)
 
@@ -297,12 +308,12 @@ func _setup_confirm_dialog() -> void:
 	button_row.add_theme_constant_override("separation", 40)
 
 	var confirm_btn := _create_styled_button("Start New Game")
-	confirm_btn.custom_minimum_size = Vector2(220, 44)
+	confirm_btn.custom_minimum_size = Vector2(280, 60)
 	confirm_btn.pressed.connect(_start_new_game)
 	button_row.add_child(confirm_btn)
 
 	var cancel_btn := _create_styled_button("Cancel")
-	cancel_btn.custom_minimum_size = Vector2(140, 44)
+	cancel_btn.custom_minimum_size = Vector2(180, 60)
 	cancel_btn.pressed.connect(_close_submenu)
 	button_row.add_child(cancel_btn)
 
@@ -313,21 +324,21 @@ func _create_submenu_panel(title_text: String) -> PanelContainer:
 	var panel := PanelContainer.new()
 	panel.name = title_text.replace(" ", "").replace("?", "") + "Panel"
 	panel.set_anchors_preset(Control.PRESET_CENTER)
-	panel.custom_minimum_size = Vector2(640, 420)
+	panel.custom_minimum_size = Vector2(760, 520)
 	panel.position = -panel.custom_minimum_size * 0.5
 	panel.add_theme_stylebox_override("panel", _make_panel_style())
 
 	var margin := MarginContainer.new()
 	margin.name = "Margin"
-	margin.add_theme_constant_override("margin_left", 24)
-	margin.add_theme_constant_override("margin_right", 24)
-	margin.add_theme_constant_override("margin_top", 20)
-	margin.add_theme_constant_override("margin_bottom", 20)
+	margin.add_theme_constant_override("margin_left", 36)
+	margin.add_theme_constant_override("margin_right", 36)
+	margin.add_theme_constant_override("margin_top", 28)
+	margin.add_theme_constant_override("margin_bottom", 28)
 	panel.add_child(margin)
 
 	var vbox := VBoxContainer.new()
 	vbox.name = "VBox"
-	vbox.add_theme_constant_override("separation", 16)
+	vbox.add_theme_constant_override("separation", 20)
 	margin.add_child(vbox)
 
 	var header := HBoxContainer.new()
@@ -336,12 +347,12 @@ func _create_submenu_panel(title_text: String) -> PanelContainer:
 	var title := Label.new()
 	title.text = title_text
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	title.add_theme_font_size_override("font_size", 28)
-	title.add_theme_color_override("font_color", COLOR_TEXT)
+	title.add_theme_font_size_override("font_size", 40)
+	title.add_theme_color_override("font_color", COLOR_CYAN)
 	header.add_child(title)
 
 	var back_btn := _create_styled_button("Back")
-	back_btn.custom_minimum_size = Vector2(120, 40)
+	back_btn.custom_minimum_size = Vector2(140, 52)
 	back_btn.pressed.connect(_close_submenu)
 	header.add_child(back_btn)
 
@@ -358,13 +369,13 @@ func _create_submenu_panel(title_text: String) -> PanelContainer:
 
 func _make_panel_style() -> StyleBoxFlat:
 	var style := StyleBoxFlat.new()
-	style.bg_color = COLOR_BG.lightened(0.04)
+	style.bg_color = COLOR_GRAPHITE.lightened(0.06)
 	style.bg_color.a = 0.96
-	style.border_color = COLOR_PANEL_BORDER
+	style.border_color = COLOR_PINK
 	style.set_border_width_all(2)
-	style.set_corner_radius_all(8)
-	style.shadow_color = Color(0, 0, 0, 0.55)
-	style.shadow_size = 8
+	style.set_corner_radius_all(10)
+	style.shadow_color = COLOR_PINK * Color(1, 1, 1, 0.3)
+	style.shadow_size = 12
 	return style
 
 
@@ -377,6 +388,7 @@ func _populate_settings(content: Control) -> void:
 	var fs_label := Label.new()
 	fs_label.text = "Fullscreen"
 	fs_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	fs_label.add_theme_font_size_override("font_size", 24)
 	fs_label.add_theme_color_override("font_color", COLOR_TEXT)
 	fullscreen_row.add_child(fs_label)
 
@@ -389,11 +401,12 @@ func _populate_settings(content: Control) -> void:
 
 func _create_slider_row(label_text: String, bus_name: String) -> HBoxContainer:
 	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 16)
+	row.add_theme_constant_override("separation", 20)
 
 	var label := Label.new()
 	label.text = label_text
-	label.custom_minimum_size.x = 160
+	label.custom_minimum_size.x = 220
+	label.add_theme_font_size_override("font_size", 24)
 	label.add_theme_color_override("font_color", COLOR_TEXT)
 	row.add_child(label)
 
@@ -437,6 +450,7 @@ func _populate_credits(content: Control) -> void:
 	credits_text.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	credits_text.scroll_active = true
 	credits_text.fit_content = true
+	credits_text.add_theme_font_size_override("normal_font_size", 22)
 	credits_text.add_theme_color_override("default_color", COLOR_TEXT)
 	credits_text.text = """[center][b]MESSY[/b]
 
@@ -459,12 +473,12 @@ Version 0.1 — Early Development
 func _setup_version_label() -> void:
 	_version_label = Label.new()
 	_version_label.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
-	_version_label.position = Vector2(-160, -36)
-	_version_label.custom_minimum_size = Vector2(150, 24)
+	_version_label.position = Vector2(-260, -40)
+	_version_label.custom_minimum_size = Vector2(250, 30)
 	_version_label.text = "v0.1 — Early Development"
 	_version_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	_version_label.add_theme_font_size_override("font_size", 12)
-	_version_label.add_theme_color_override("font_color", COLOR_TEXT_DIM)
+	_version_label.add_theme_font_size_override("font_size", 16)
+	_version_label.add_theme_color_override("font_color", COLOR_LIME.darkened(0.25))
 	add_child(_version_label)
 
 
@@ -629,6 +643,27 @@ func _start_new_game() -> void:
 	# Close any open submenu so it doesn't render over the cutscene.
 	if current_state != MenuState.MAIN:
 		_close_submenu_instant()
+
+	# Fade to black before the intro cutscene so the narrator speaks over a
+	# clean black screen rather than a frozen title screen.
+	# Music fades in parallel with the visual; callback fires after both finish.
+	var fade_tween := create_tween().set_parallel(true)
+	fade_tween.tween_property(_fade_overlay, "color:a", 1.0, 0.8) \
+		.set_ease(Tween.EASE_IN_OUT) \
+		.set_trans(Tween.TRANS_SINE)
+	var music_bus := AudioServer.get_bus_index("Music")
+	if music_bus != -1:
+		fade_tween.tween_method(func(db: float) -> void:
+			AudioServer.set_bus_volume_db(music_bus, db)
+		, AudioServer.get_bus_volume_db(music_bus), -30.0, 0.8)
+	# Switch back to sequential for the callback so it fires after the fade.
+	fade_tween.chain().tween_callback(_start_new_game_after_fade)
+
+
+func _start_new_game_after_fade() -> void:
+	# Hide the title-screen visuals so nothing peeks through.
+	_menu_container.visible = false
+	_title_label.visible = false
 
 	# Reset GameState scalars per the brief — start a fresh run from round 0.
 	# We do NOT call RoundManager.start_game() here because RoundManager isn't
