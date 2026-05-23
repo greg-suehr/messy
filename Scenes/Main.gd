@@ -26,6 +26,7 @@ var stack_ui: StackUI  # The pancake-stack display, owned by Main.tscn (HUD/Stac
 var post_round_panel: PostRoundPanel
 var parameterization_panel: ParameterizationPanel
 var screen_effects: ScreenEffects
+var debug_overlay: GameDebugOverlay
 
 
 # =============================================================================
@@ -115,6 +116,11 @@ func _create_systems() -> void:
 	screen_effects.name = "ScreenEffects"
 	screen_effects.layer = 30
 	add_child(screen_effects)
+
+	# Debug overlay (only useful in debug builds, but safe to instantiate always)
+	debug_overlay = GameDebugOverlay.new()
+	debug_overlay.name = "GameDebugOverlay"
+	add_child(debug_overlay)
 
 
 func _wire_dependencies() -> void:
