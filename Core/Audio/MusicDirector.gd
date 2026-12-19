@@ -17,6 +17,14 @@ extends Node
 ##   set_phase_for_round(round_number)      -- read level_phase_map and set
 ##   activate_lull_phase()                  -- if the song defines one
 ##   current_bar() / current_beat_in_bar() / current_clock_beats()
+##   current_bpm()                          -- live BPM (0.0 if nothing playing).
+##                                             Also fires SignalBus.music_tempo_changed
+##                                             on song-start and phase change so
+##                                             subscribers (e.g. BoxOrbitController)
+##                                             can cache without polling.
+##                                             Note: phase BPM override is supported
+##                                             by the API contract but not yet
+##                                             authorable on MusicPhase.
 
 # =============================================================================
 # CONSTANTS
@@ -133,6 +141,7 @@ func start_song(song_id: String) -> void:
 		SignalBus.publish("music.phase.changed", {
 			"song_id": song.id, "phase_id": phase.id
 		})
+	_publish_tempo()
 
 
 func stop_song() -> void:
@@ -206,7 +215,20 @@ func _apply_phase(phase: MusicPhase) -> void:
 		SignalBus.publish("music.phase.changed", {
 			"song_id": _current_song.id, "phase_id": phase.id
 		})
+	_publish_tempo()
 	_request_recompute()
+
+
+func _publish_tempo() -> void:
+	"""Emit `music.tempo` with the current resolved BPM. Always after the
+	corresponding `music.song.started` or `music.phase.changed` so subscribers
+	get a stable post-state to react to."""
+	if _current_song == null:
+		return
+	SignalBus.publish("music.tempo", {
+		"bpm": current_bpm(),
+		"song_id": _current_song.id
+	})
 
 # =============================================================================
 # ACTIVE SET COMPUTATION
@@ -401,6 +423,17 @@ func current_song_id() -> String:
 
 func current_phase_id() -> String:
 	return _current_phase.id if _current_phase != null else ""
+
+
+func current_bpm() -> float:
+	"""Resolved BPM. Returns 0.0 when nothing is playing.
+
+	If a future MusicPhase ever exposes a tempo override, resolve it here so
+	callers don't need to combine song + phase themselves. Today only the song
+	carries BPM (see _process beats_per_second computation)."""
+	if _current_song == null:
+		return 0.0
+	return float(_current_song.bpm)
 
 
 func is_playing() -> bool:

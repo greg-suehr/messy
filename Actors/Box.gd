@@ -47,6 +47,11 @@ const _BEAT_PULSE_DOWNBEAT := 1.0   # Pulse magnitude on bar-start ticks
 const _BEAT_PULSE_BEAT := 0.6       # On non-downbeat 16ths
 var _music_synced: bool = false     # Set true while a music subdivision tick has fired
 
+# Orbit / corner snap state lives on BoxOrbitController — Boxes are dumb
+# followers. The controller writes `global_position` each ACTIVE frame; the
+# polygon-corner deposit gate (task 39) is read via
+# BoxOrbitController.get_box_at_corner(idx), not via fields on the actor.
+
 
 # =============================================================================
 # INITIALIZATION

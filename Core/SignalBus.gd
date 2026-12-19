@@ -147,6 +147,13 @@ signal music_subdivision(division: int, index: int, bar: int, absolute_index: in
 # Authored stem events (e.g. trumpet hits). Subscribers filter by event_id.
 signal music_song_event(song_id: String, event_id: String, voice_id: String, payload: Dictionary)
 
+# Tempo changes: emitted once per song-start and once per phase change.
+# Subscribers (e.g. BoxOrbitController) cache the BPM and recompute their
+# rate only when this fires — no per-frame polling of MusicDirector.
+# Phase-level BPM override is supported by the contract but not yet authorable
+# in MusicPhase resources; for now the song BPM is what gets emitted.
+signal music_tempo_changed(bpm: float, song_id: String)
+
 # =============================================================================
 # GAME STATE
 # =============================================================================
@@ -453,7 +460,11 @@ func publish(event_name: String, payload := {}) -> void:
 				payload.get("song_id", ""),
 				payload.get("event_id", ""),
 				payload.get("voice_id", ""),
-				payload.get("payload", {}))		
+				payload.get("payload", {}))
+		"music.tempo":
+			music_tempo_changed.emit(
+				payload.get("bpm", 0.0),
+				payload.get("song_id", ""))
 		"dialogue.requested":
 			dialogue_requested.emit(
 				payload.get("dialogue_id", ""),

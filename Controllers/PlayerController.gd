@@ -16,7 +16,11 @@ const SPEED := 300.0
 const ACCELERATION := 2000.0
 const FRICTION := 1500.0
 const PICKUP_RADIUS := 40.0
-const BOX_INTERACTION_RADIUS := 60.0  # How close to be for box interactions
+const BOX_INTERACTION_RADIUS := 60.0  # Legacy fallback when no orbit controller is wired.
+# Corner-gated deposit radius (task 39). Slightly wider than the legacy box
+# radius so the player has a stable, predictable target — corners don't move
+# even though Boxes do, so the affordance can be a bit more generous.
+const CORNER_INTERACTION_RADIUS := 80.0
 const MAX_STACK_SIZE := 10  # Increased for more tactical depth
 
 # Stun/mismatch feedback
@@ -49,6 +53,10 @@ var _is_near_any_box: bool = false
 # References
 var _game_board: GameBoard = null
 var _stack_ui = null  # Reference to StackUI for hints
+# When wired, deposits gate to polygon corners (task 39). When null, falls
+# back to legacy "nearest box within BOX_INTERACTION_RADIUS" behaviour so
+# tests and harnesses that don't construct an orbit controller still work.
+var _box_orbit_controller: BoxOrbitController = null
 
 # Controls
 var _input_grace_until: int = 0
@@ -88,6 +96,10 @@ func set_game_board(board: GameBoard) -> void:
 
 func set_stack_ui(ui) -> void:
 	_stack_ui = ui
+
+
+func set_box_orbit_controller(controller: BoxOrbitController) -> void:
+	_box_orbit_controller = controller
 
 
 # =============================================================================
@@ -163,30 +175,74 @@ func _handle_movement(delta: float) -> void:
 
 
 func _update_box_proximity() -> void:
-	"""Check if player is near any box and update UI hints."""
+	"""Update _nearest_box / _is_near_any_box for the deposit gate.
+
+	When a BoxOrbitController is wired (task 38/39), deposits gate to polygon
+	corners: the nearest *corner* (not box) within CORNER_INTERACTION_RADIUS
+	is selected, and a Box is the "near" box only if the controller reports
+	it as snapped to that corner (BoxOrbitController.get_box_at_corner). When
+	no box is on the corner, the deposit gate is closed — that's the
+	intentional timing challenge the moving-Box plan calls for.
+
+	When no orbit controller is wired (legacy path / tests), falls back to
+	the original "nearest box within BOX_INTERACTION_RADIUS" behaviour.
+	"""
 	_nearest_box = null
 	_is_near_any_box = false
-	
+
 	if not _game_board:
 		return
-	
-	# Find nearest box within interaction radius
+
+	if _box_orbit_controller != null:
+		_update_box_proximity_corner_gated()
+	else:
+		_update_box_proximity_legacy()
+
+	# Update Stack UI hint (downstream: StackUI.set_near_box_hint).
+	if _stack_ui and _stack_ui.has_method("set_near_box_hint"):
+		var box_type: String = _nearest_box.thing_type_id if _nearest_box else ""
+		_stack_ui.set_near_box_hint(_is_near_any_box, box_type)
+
+
+func _update_box_proximity_corner_gated() -> void:
+	"""Corner-gated proximity check (task 39).
+
+	The orbit controller is the single source of truth for which box (if any)
+	is currently snapped to which polygon corner — we ask it, instead of
+	walking `_game_board.active_boxes` and inspecting per-Box snap fields.
+	"""
+	var corners := _box_orbit_controller.get_corner_positions()
+	if corners.is_empty():
+		return
+	# 1. Find the nearest corner within CORNER_INTERACTION_RADIUS.
+	var best_corner_idx := -1
+	var best_dist_sq := CORNER_INTERACTION_RADIUS * CORNER_INTERACTION_RADIUS
+	for i in range(corners.size()):
+		var d := global_position.distance_squared_to(corners[i])
+		if d < best_dist_sq:
+			best_dist_sq = d
+			best_corner_idx = i
+	if best_corner_idx < 0:
+		return
+	# 2. Ask the controller which box is on that corner. Null = gate closed.
+	var box := _box_orbit_controller.get_box_at_corner(best_corner_idx)
+	if box != null and is_instance_valid(box):
+		_nearest_box = box
+		_is_near_any_box = true
+
+
+func _update_box_proximity_legacy() -> void:
+	"""Pre-orbit-controller behaviour. Kept for tests / headless harnesses
+	that don't wire the controller. See task 39 for the migration."""
 	var nearest_dist := BOX_INTERACTION_RADIUS * BOX_INTERACTION_RADIUS
-	
 	for box in _game_board.active_boxes:
 		if not is_instance_valid(box):
 			continue
-		
-		var dist = global_position.distance_squared_to(box.global_position)
+		var dist := global_position.distance_squared_to(box.global_position)
 		if dist < nearest_dist:
 			nearest_dist = dist
 			_nearest_box = box
 			_is_near_any_box = true
-	
-	# Update Stack UI hint
-	if _stack_ui and _stack_ui.has_method("set_near_box_hint"):
-		var box_type = _nearest_box.thing_type_id if _nearest_box else ""
-		_stack_ui.set_near_box_hint(_is_near_any_box, box_type)
 
 
 func _handle_actions() -> void:

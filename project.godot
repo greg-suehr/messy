@@ -33,6 +33,7 @@ DialogueManager="*res://Systems/Narrative/DialogueManager.gd"
 DialogueUI="*res://UI/DialogueUI.gd"
 CutsceneController="*res://Systems/Narrative/CutsceneController.gd"
 NarrativeLibrary="*res://Systems/Narrative/NarrativeLibrary.gd"
+NarratorDirector="*res://Systems/NarratorDirector.gd"
 PerfMon="*res://Core/PerformanceMonitor.gd"
 MemMon="*res://Core/MemoryMonitor.gd"
 

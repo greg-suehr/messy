@@ -34,6 +34,64 @@ const STAR_3_MULTIPLIER_MIN := 1.2
 const MESSINESS_FAILURE_THRESHOLD := 0.9
 
 # =============================================================================
+# PER-ROUND CONFIG TABLE
+# =============================================================================
+# Authored, keyed by 1-based round number. Each entry feeds the live `param_*`
+# mirrors in `start_round_setup()`, so the rest of the codebase keeps reading
+# the same param fields it always did — only the *write* path is new.
+#
+# Units are spelled out in the keys (seconds, count). New columns should be
+# added as keys here rather than positional indices.
+#
+# Endless / past-the-table behaviour: plateau on the last authored row. We
+# deliberately do NOT extrapolate or shrink durations — endless is meant to
+# stay hard but stable, not absurd. See task 35 acceptance criteria.
+const ROUND_TABLE: Array[Dictionary] = [
+	# Round 1 — short, breathy, very few Guys. Plan target: 25–30 s / fewer Guys.
+	{
+		"duration_seconds": 28.0,
+		"guy_spawn_interval": 5.0,
+		"max_concurrent_guys": 3,
+		"max_guys_for_round": 6,
+		"first_spawn_delay_seconds": 4.0,
+	},
+	# Round 2 — moderate ramp.
+	{
+		"duration_seconds": 50.0,
+		"guy_spawn_interval": 4.0,
+		"max_concurrent_guys": 5,
+		"max_guys_for_round": 14,
+		"first_spawn_delay_seconds": 3.0,
+	},
+	# Round 3 — more Guys; the plan also calls for the first AGGRO here
+	# (delivered by task 43, not this table).
+	{
+		"duration_seconds": 82.0,
+		"guy_spawn_interval": 3.2,
+		"max_concurrent_guys": 8,
+		"max_guys_for_round": 24,
+		"first_spawn_delay_seconds": 2.0,
+	},
+	# Round 4 — approaching full ecosystem.
+	{
+		"duration_seconds": 110.0,
+		"guy_spawn_interval": 2.6,
+		"max_concurrent_guys": 11,
+		"max_guys_for_round": 36,
+		"first_spawn_delay_seconds": 1.5,
+	},
+	# Round 5+ — plateau values used for every round beyond this one.
+	# These are the historical defaults from before the table existed.
+	{
+		"duration_seconds": 140.0,
+		"guy_spawn_interval": 2.2,
+		"max_concurrent_guys": 15,
+		"max_guys_for_round": 60,
+		"first_spawn_delay_seconds": 1.5,
+	},
+]
+
+# =============================================================================
 # ENUMS
 # =============================================================================
 enum GamePhase {
@@ -75,12 +133,19 @@ var rounds_completed: int = 0
 var purchased_upgrades: Array[String] = []
 
 # Round parameters
+# These are the *live* per-round mirrors. They are seeded from `ROUND_TABLE`
+# at `start_round_setup()` time, and upgrades (task 17 trunks) modify them
+# after-the-fact. Never write back into `ROUND_TABLE` — it is the authored
+# source of truth.
 var param_box_count: int = 3
 var param_thing_types: int = 1
 var param_guy_types: int = 1
 var param_board_size: Vector2i = Vector2i(8, 8)
 var param_guy_spawn_rate: float = 3.0  # Seconds between spawns
 var param_round_duration: float = 120.0
+var param_max_concurrent_guys: int = 15
+var param_max_guys_for_round: int = 60
+var param_first_spawn_delay: float = 1.5  # Seconds of breath before first Guy
 
 
 # =============================================================================
@@ -114,8 +179,37 @@ func start_game() -> void:
 
 func start_round_setup() -> void:
 	phase = GamePhase.SETUP
+	_apply_round_table(current_round)
 	_reset_round_state()
 	SignalBus.publish("round.setup.started", {"round_number": current_round})
+
+
+func _apply_round_table(round_number: int) -> void:
+	"""Write the table row for `round_number` into the live `param_*` mirrors.
+	Runs BEFORE round.setup.started so every subscriber (spawners, UI, music)
+	sees the new pacing values via the existing param fields.
+	Upgrades may still mutate the params after this point — that's intentional;
+	the table is the baseline, upgrades are the diff. Past the authored table,
+	plateau on the last row (endless mode stays stable).
+	"""
+	if ROUND_TABLE.is_empty():
+		return
+	var idx: int = clampi(round_number - 1, 0, ROUND_TABLE.size() - 1)
+	var row: Dictionary = ROUND_TABLE[idx]
+	param_round_duration = float(row.get("duration_seconds", param_round_duration))
+	param_guy_spawn_rate = float(row.get("guy_spawn_interval", param_guy_spawn_rate))
+	param_max_concurrent_guys = int(row.get("max_concurrent_guys", param_max_concurrent_guys))
+	param_max_guys_for_round = int(row.get("max_guys_for_round", param_max_guys_for_round))
+	param_first_spawn_delay = float(row.get("first_spawn_delay_seconds", param_first_spawn_delay))
+	# Debug print — keeps tuning iterations cheap. Cheap one-liner per round.
+	print("[ROUND %d] table → duration=%.1fs spawn=%.2fs maxConc=%d maxRound=%d firstDelay=%.1fs" % [
+		round_number,
+		param_round_duration,
+		param_guy_spawn_rate,
+		param_max_concurrent_guys,
+		param_max_guys_for_round,
+		param_first_spawn_delay
+	])
 
 
 func start_round_active() -> void:
@@ -379,14 +473,20 @@ func _reset_game_state() -> void:
 	rounds_completed = 0
 	purchased_upgrades.clear()
 	
-	# Reset parameters to defaults
+	# Reset parameters to defaults. The pacing-related fields here are
+	# *placeholders* — `_apply_round_table()` overwrites them the moment a
+	# round starts. They exist to keep the game survivable if something else
+	# reads a param before the first start_round_setup() (e.g. in tests).
 	param_box_count = 3
 	param_thing_types = 1
 	param_guy_types = 1
 	param_board_size = Vector2i(8, 8)
 	param_guy_spawn_rate = 3.0
 	param_round_duration = 120.0
-	
+	param_max_concurrent_guys = 15
+	param_max_guys_for_round = 60
+	param_first_spawn_delay = 1.5
+
 	_reset_round_state()
 
 

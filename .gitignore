@@ -24,6 +24,8 @@ tasks
 tasks/*
 tools
 tools/*
+docs
+examples
 
 # Assets and speculative WIP
 Assets/*

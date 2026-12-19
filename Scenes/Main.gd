@@ -11,6 +11,7 @@ class_name Main
 var game_board: GameBoard
 var round_manager: RoundManager
 var chaos_system: ChaosParticleSystem
+var box_orbit_controller: BoxOrbitController
 
 # Spawners
 var box_spawner: BoxSpawner
@@ -87,6 +88,12 @@ func _create_systems() -> void:
 	round_manager = RoundManager.new()
 	round_manager.name = "RoundManager"
 	add_child(round_manager)
+
+	# Create box orbit controller (task 38). Owns the tempo-synced inscribed
+	# circle that all Boxes ride during ACTIVE phase.
+	box_orbit_controller = BoxOrbitController.new()
+	box_orbit_controller.name = "BoxOrbitController"
+	add_child(box_orbit_controller)
 	
 	# Create UI layers
 	game_hud = GameHUD.new()
@@ -146,7 +153,21 @@ func _wire_dependencies() -> void:
 	# Connect player to game board
 	if player_controller and game_board:
 		player_controller.set_game_board(game_board)
-	
+
+	# Wire orbit controller to the board (task 38) and let the player
+	# controller know about it so corner-gated deposits (task 39) can read
+	# polygon vertex positions and the snap radius. Then attach the corner
+	# markers UI as a child of GameBoard so the markers draw in board-local
+	# space; the markers only ever query the controller's public API.
+	if box_orbit_controller and game_board:
+		box_orbit_controller.set_game_board(game_board)
+		var corner_markers := CornerMarkersUI.new()
+		corner_markers.name = "CornerMarkers"
+		corner_markers.setup(box_orbit_controller)
+		game_board.add_child(corner_markers)
+	if player_controller and box_orbit_controller:
+		player_controller.set_box_orbit_controller(box_orbit_controller)
+
 	# Connect player to stack UI
 	if player_controller and stack_ui:
 		player_controller.set_stack_ui(stack_ui)
@@ -214,6 +235,10 @@ func _input(event: InputEvent) -> void:
 			KEY_F6:
 				# Debug: Print stack info
 				_print_stack_debug()
+			KEY_F7:
+				# Debug: Replay the last narrator boundary beat (task 36).
+				if NarratorDirector:
+					NarratorDirector.replay_last_beat()
 
 
 func _print_debug_state() -> void:

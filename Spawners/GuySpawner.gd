@@ -120,8 +120,13 @@ func _try_spawn_guy() -> void:
 	"""Attempt to spawn a new guy if under the limit."""
 	# Clean up invalid references
 	_cleanup_inactive_guys()
-	
+
 	if active_guys.size() >= max_concurrent_guys:
+		return
+	# Round-total cap from the per-round table (GameState.ROUND_TABLE).
+	# Once we hit this, the spawner falls silent for the rest of the round.
+	if GameState.param_max_guys_for_round > 0 \
+			and guys_spawned_this_round >= GameState.param_max_guys_for_round:
 		return
 	
 	# Select guy type based on round and weights
@@ -284,9 +289,15 @@ func _on_round_setup(_round_number: int) -> void:
 func _on_round_started(_round_number: int) -> void:
 	reset_for_round()
 	_calculate_spawn_zone()
-	# Delay first spawn slightly for setup phase feel
-	spawn_timer = -1.5
+	# Per-round first-spawn delay. `spawn_timer` accumulates by `delta` and
+	# triggers a spawn when it crosses `current_spawn_interval`, so seeding
+	# `spawn_timer = current_spawn_interval - first_spawn_delay` produces a
+	# first spawn at exactly `first_spawn_delay` seconds into the round.
+	# Round 1 uses this to give the player a long initial breath; late
+	# rounds use a much shorter value (see GameState.ROUND_TABLE).
+	max_concurrent_guys = GameState.param_max_concurrent_guys
 	start_spawning()
+	spawn_timer = current_spawn_interval - GameState.param_first_spawn_delay
 
 
 func _on_round_ended(_round_number: int, _result: String) -> void:

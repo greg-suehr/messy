@@ -297,30 +297,27 @@ func _on_round_setup(_round_number: int) -> void:
 func _on_box_spawned(box: Node2D, _thing_type_id: String) -> void:
 	if box is Box:
 		register_box(box as Box)
-        _needs_redraw = true
-
+		_needs_redraw = true
 
 func _on_thing_spawned(thing: Node2D, _thing_type_id: String) -> void:
 	if thing is Thing:
 		register_thing(thing as Thing)
-        _needs_redraw = true
-
+		_needs_redraw = true
 
 func _on_guy_spawned(guy: Node2D, _guy_type_id: String) -> void:
 	if guy is Guy:
 		register_guy(guy as Guy)
-        _needs_redraw = true
+		_needs_redraw = true
 
 
 func _on_guy_despawned(guy: Node2D) -> void:
 	if guy is Guy:
 		unregister_guy(guy as Guy)
-        _needs_redraw = true
-
+		_needs_redraw = true
 
 func _on_chaos_changed(_particle_count: int, messiness_ratio: float) -> void:
 	_warning_flash = messiness_ratio
-    _needs_redraw = true
+	_needs_redraw = true
 
 
 # =============================================================================
@@ -330,14 +327,13 @@ func _process(delta: float) -> void:
 	_border_phase += delta * 2.0
 	_corner_glow_phase += delta * 3.0
 	_pulse_intensity = lerpf(_pulse_intensity, _warning_flash, delta * 2.0)
-	
+
 	if _border_phase > TAU:
 		_border_phase -= TAU
 
-    if _needs_redraw:
-	    queue_redraw()
-        _needs_redraw = false
-
+	if _needs_redraw:
+		queue_redraw()
+		_needs_redraw = false
 
 func _draw() -> void:
 	_draw_background()
@@ -487,6 +483,40 @@ func get_board_pixel_size() -> Vector2:
 
 func get_board_center() -> Vector2:
 	return board_rect.get_center()
+
+
+# =============================================================================
+# INSCRIBED CIRCLE / POLYGON GEOMETRY
+# =============================================================================
+# The gameboard is conceptually a polygon inscribed in a circle. The orbit
+# system (task 38), polygon-corner deposits (task 39), Guy interception
+# (task 40), and visual border work all want to query the same geometry — so
+# it lives here, on the node that owns board_rect, rather than being
+# recomputed on each consumer. Today the inscribed circle is the largest
+# circle that fits inside the rectangular board; once the gameboard becomes
+# a true regular polygon (plan §2), update only this accessor and every
+# caller benefits.
+func get_inscribed_circle_radius(margin: float = 0.0) -> float:
+	"""Largest circle that fits inside the board rect, minus `margin` px so
+	caller geometry (a Box body, a corner dot) doesn't clip the border."""
+	var half := minf(board_rect.size.x, board_rect.size.y) * 0.5
+	return maxf(0.0, half - margin)
+
+
+func get_polygon_corners(n: int, margin: float = 0.0) -> Array[Vector2]:
+	"""N evenly-spaced vertices on the inscribed circle, corner 0 at +X.
+	The +X convention matches the orbit phase convention so a slot riding at
+	phase = k*TAU/N lands exactly on corner k. Returns an empty array for
+	n <= 0."""
+	var result: Array[Vector2] = []
+	if n <= 0:
+		return result
+	var center := get_board_center()
+	var radius := get_inscribed_circle_radius(margin)
+	for i in range(n):
+		var angle := float(i) * TAU / float(n)
+		result.append(center + Vector2.RIGHT.rotated(angle) * radius)
+	return result
 
 
 func get_stocked_ratio() -> float:

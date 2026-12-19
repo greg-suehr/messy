@@ -1,5 +1,4 @@
 extends Node
-class_name DebugConfig
 
 ## DebugConfig — Central gate for debug and profiling features.
 ##
